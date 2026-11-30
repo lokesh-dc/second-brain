@@ -99,7 +99,7 @@ export default function HomeWidgets({
               </span>
               <p className="mt-3 font-display text-[19px] leading-snug text-ink md:text-[21px]">
                 Open Insights to generate today&apos;s recap — two sentences on
-                your money, books and ideas.
+                your money, journal, books and ideas.
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-ink-2 transition-colors group-hover:text-ink">
                 Generate briefing <ArrowUpRight size={15} />

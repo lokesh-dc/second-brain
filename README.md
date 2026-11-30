@@ -4,6 +4,11 @@ Web port of the React Native (Expo) app, built per `NEXTJS_MIGRATION.md` in the
 original repo. Next.js 16 (App Router) · Tailwind v4 · Framer Motion · Supabase
 (`@supabase/ssr`) · Groq + Gemini server-side.
 
+Mindrop accepts free-form drops for expenses, ideas, reading, travel, health,
+media, shopping, and daily journal reflections. AI classifies and tags each
+drop, while `occurred_at` keeps when something happened separate from when it
+was saved.
+
 ## Run
 
 ```bash
@@ -22,11 +27,10 @@ GEMINI_API_KEY=...    # server-only now
 
 ## Database
 
-Run `supabase/migrations/0001_full_schema.sql` in your Supabase SQL editor.
-It consolidates the original schema **plus the pieces that were missing from the
-RN repo**: `entries.tags` / `entries.embedding_doc` columns, the `digests`
-table, and the `match_documents_filtered` RPC. If your DB already has the base
-tables, only run the sections marked `[NEW]`.
+Run the SQL files in `supabase/migrations/` in numeric order. Migration `0004`
+adds the India-aware occurrence date used by journals, feeds, insights, and
+time-filtered search. Existing entries are backfilled from their original log
+timestamp.
 
 ## Map to the RN app
 
@@ -51,5 +55,5 @@ cookies.
   (`actions/`) — no API keys ship to the browser.
 - Optimistic "Categorising your thought..." placeholder from the RN capture is
   replaced by a toast + `router.refresh()` for simplicity.
-- Categories tab remains a placeholder, as in the RN app.
-# second-brain
+- Categories and entities are fully browsable, and entries can be edited or
+  deleted.

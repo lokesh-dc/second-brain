@@ -57,6 +57,7 @@ function toEntry(row: MatchDocumentsRow): Entry {
     amount: row.amount ?? undefined,
     currency: row.currency ?? undefined,
     timestamp: row.timestamp,
+    occurred_at: row.occurred_at,
     tags: row.tags ?? [],
     embedding_doc: row.embedding_doc ?? undefined,
     category:
@@ -117,7 +118,7 @@ function normalizeStructuredRow(row: StructuredRow): Entry {
   };
 }
 
-const STRUCTURED_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, tags,
+const STRUCTURED_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, occurred_at, tags,
   category:categories(id, user_id, name, icon, is_default),
   entry_entities(entity:entities(id, user_id, name, type))`;
 
@@ -247,12 +248,12 @@ export async function hybridSearch(
       let query = sb
         .from("entries")
         .select(
-          `id, user_id, raw_text, summary, amount, currency, timestamp, tags,
+          `id, user_id, raw_text, summary, amount, currency, timestamp, occurred_at, tags,
            category:categories(id, user_id, name, icon, is_default),
            entry_entities(entity:entities(id, user_id, name, type))`,
         )
         .eq("user_id", userId)
-        .order("timestamp", { ascending: false })
+        .order("occurred_at", { ascending: false })
         .limit(20);
 
       if (parsed.category_filter) {
@@ -265,9 +266,9 @@ export async function hybridSearch(
         }
       }
       if (parsed.time_filter.from)
-        query = query.gte("timestamp", parsed.time_filter.from);
+        query = query.gte("occurred_at", parsed.time_filter.from);
       if (parsed.time_filter.to)
-        query = query.lte("timestamp", parsed.time_filter.to);
+        query = query.lte("occurred_at", parsed.time_filter.to);
 
       return query;
     })(),

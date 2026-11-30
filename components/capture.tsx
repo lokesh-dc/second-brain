@@ -24,6 +24,7 @@ export const useCapture = () => useContext(CaptureContext);
 const EXAMPLES = [
   "spent ₹240 at Third Wave with Sara",
   "idea: weekend trip to Coorg in December",
+  "today was productive — shipped a feature and felt good",
   "finished reading Atomic Habits",
 ];
 
@@ -54,6 +55,10 @@ const CATEGORY_KEYWORDS: { name: string; words: string[] }[] = [
   {
     name: "Health",
     words: ["gym", "run", "running", "doctor", "workout", "yoga", "sleep", "weight", "health"],
+  },
+  {
+    name: "Journal",
+    words: ["today was", "today i", "yesterday i", "my day", "felt", "feeling", "grateful", "reflection", "journal", "diary", "good day", "bad day"],
   },
   {
     name: "Media",
@@ -216,11 +221,15 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
               className="mt-3 max-h-[220px] min-h-[110px] w-full resize-none bg-transparent font-display text-[22px] leading-snug text-ink outline-none placeholder:text-ink-3"
             />
 
-            {shown.length > 0 && (
+            {text.trim().length > 0 && (
               <div className="mt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[13px] font-medium text-ink-3">
-                    {override ? "You picked" : "Looks like"}
+                    {override
+                      ? "You picked"
+                      : shown.length > 0
+                        ? "Looks like"
+                        : "Let AI decide"}
                   </span>
                   {shown.map((name) => {
                     const c = getCategoryConfig(name);
@@ -240,7 +249,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     aria-expanded={pickerOpen}
                     className="rounded-full px-2 py-1 text-xs font-bold text-brand hover:underline"
                   >
-                    {pickerOpen ? "Done" : "Change"}
+                    {pickerOpen ? "Done" : shown.length > 0 ? "Change" : "Choose"}
                   </button>
                 </div>
 

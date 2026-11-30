@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import { Entry } from "@/types";
 
-export const ENTRY_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, tags,
+export const ENTRY_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, occurred_at, tags,
   category:categories(id, name, icon, is_default),
   entry_entities(entity:entities(id, name, type))`;
 
@@ -37,7 +37,7 @@ export async function loadEntries(limit = 200): Promise<Entry[]> {
     .from("entries")
     .select(ENTRY_SELECT)
     .eq("user_id", user.id)
-    .order("timestamp", { ascending: false })
+    .order("occurred_at", { ascending: false })
     .limit(limit);
 
   if (error || !data) {
@@ -62,8 +62,8 @@ export async function loadEntriesBefore(
     .from("entries")
     .select(ENTRY_SELECT)
     .eq("user_id", user.id)
-    .lt("timestamp", before)
-    .order("timestamp", { ascending: false })
+    .lt("occurred_at", before)
+    .order("occurred_at", { ascending: false })
     .limit(limit);
 
   if (error || !data) {

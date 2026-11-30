@@ -1,70 +1,26 @@
 import "server-only";
 import { chatJSON } from "./groq";
 import { ParsedQuery, TimeFilter } from "@/types";
+import { appDateRange, type AppDateRange } from "@/lib/dates";
 
-function resolveTimeFilter(raw: TimeFilter): TimeFilter {  if (!raw.range) return raw;
-
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  const iso = (d: Date) => d.toISOString();
-
-  const dayStart = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const dayEnd = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
-
-  switch (raw.range) {
-    case "today":
-      return { ...raw, from: iso(dayStart(today)), to: iso(dayEnd(today)) };
-
-    case "yesterday": {
-      const yd = new Date(today);
-      yd.setDate(yd.getDate() - 1);
-      return { ...raw, from: iso(dayStart(yd)), to: iso(dayEnd(yd)) };
-    }
-
-    case "this_week": {
-      const mon = new Date(today);
-      mon.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-      return { ...raw, from: iso(dayStart(mon)), to: iso(dayEnd(today)) };
-    }
-
-    case "last_week": {
-      const mon = new Date(today);
-      mon.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 7);
-      const sun = new Date(mon);
-      sun.setDate(mon.getDate() + 6);
-      return { ...raw, from: iso(dayStart(mon)), to: iso(dayEnd(sun)) };
-    }
-
-    case "this_month": {
-      const start = new Date(today.getFullYear(), today.getMonth(), 1);
-      return { ...raw, from: iso(start), to: iso(dayEnd(today)) };
-    }
-
-    case "last_month": {
-      const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const end = new Date(today.getFullYear(), today.getMonth(), 0);
-      return { ...raw, from: iso(dayStart(start)), to: iso(dayEnd(end)) };
-    }
-
-    default:
-      return raw;
-  }
+function resolveTimeFilter(raw: TimeFilter): TimeFilter {
+  if (!raw.range) return raw;
+  const { from, to } = appDateRange(raw.range as AppDateRange);
+  return { ...raw, from, to };
 }
 
 export async function parseQuery(input: string): Promise<ParsedQuery> {  const systemPrompt = `You parse user queries for a personal life-logging app.
 Return ONLY valid JSON. No explanation. No markdown.
 
 Schema:
-{"intent":"retrieve|log","rewritten_query":"string","category_filter":"expense|reading|idea|travel|shopping|health|media|misc|null","time_filter":{"type":"relative|absolute|null","range":"today|yesterday|this_week|last_week|this_month|last_month|null","from":null,"to":null},"entity_filter":"string or null","aggregation":"sum|count|list|null"}
+{"intent":"retrieve|log","rewritten_query":"string","category_filter":"expense|reading|idea|travel|shopping|health|journal|media|misc|null","time_filter":{"type":"relative|absolute|null","range":"today|yesterday|this_week|last_week|this_month|last_month|null","from":null,"to":null},"entity_filter":"string or null","aggregation":"sum|count|list|null"}
 
 Rules:
 - intent is "retrieve" if asking a question (how, what, show, find).
 - intent is "log" if recording activity or stating a fact (read, bought, did, had).
 - If it's a statement of activity, it's ALWAYS a log.
-- category_filter: expense, reading, idea, travel, shopping, health, media, or misc.
+- category_filter: expense, reading, idea, travel, shopping, health, journal, media, or misc.
+- Use journal for questions about daily reflections, feelings, gratitude, wins, struggles, or how a day went.
 - entity_filter: ONE short noun only — a place, person, or title ("jibhi", "kafka"). Never a phrase ("bus fare to jibhi").
 - aggregation: sum, count, or list.`;
 

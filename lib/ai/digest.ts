@@ -1,23 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { endOfDay, startOfDay, startOfMonth, startOfWeek } from "date-fns";
 import { Digest, DigestPeriod, DigestRawData, Entry } from "@/types";
 import { chatText } from "./groq";
+import { appDateRange } from "@/lib/dates";
 
 function getRange(p: DigestPeriod) {
-  const now = new Date();
-  const end = endOfDay(now);
-
-  let start: Date;
-  if (p === "today") {
-    start = startOfDay(now);
-  } else if (p === "week") {
-    start = startOfWeek(now, { weekStartsOn: 1 }); // Monday
-  } else {
-    start = startOfMonth(now);
-  }
-
-  return { start: start.toISOString(), end: end.toISOString() };
+  const range = p === "today" ? "today" : p === "week" ? "this_week" : "this_month";
+  const { from, to } = appDateRange(range);
+  return { start: from, end: to };
 }
 
 async function aggregateData(
@@ -29,13 +19,13 @@ async function aggregateData(
   const { data: entries, error } = await sb
     .from("entries")
     .select(
-      `id, raw_text, summary, amount, currency, timestamp,
+      `id, raw_text, summary, amount, currency, timestamp, occurred_at,
        category:categories(id, name),
        entry_entities(entity:entities(id, name))`,
     )
     .eq("user_id", userId)
-    .gte("timestamp", start)
-    .lte("timestamp", end);
+    .gte("occurred_at", start)
+    .lte("occurred_at", end);
 
   if (error) throw error;
   if (!entries || entries.length === 0) {
@@ -65,7 +55,7 @@ async function aggregateData(
           amount: entry.amount,
           currency: entry.currency || "INR",
           summary: entry.summary || entry.raw_text,
-          timestamp: entry.timestamp,
+          timestamp: entry.occurred_at,
         };
       }
     }
@@ -167,7 +157,7 @@ export async function getDigest(
           .from("entries")
           .select("id", { count: "exact", head: true })
           .eq("user_id", user.id)
-          .gt("timestamp", dbDigest.generated_at);
+          .gt("created_at", dbDigest.generated_at);
         if (!newerCount) return dbDigest as Digest;
       }
     }

@@ -73,7 +73,7 @@ export default function CategoriesScreen({
   const selectedGroups = useMemo(() => {
     const byDay = new Map<string, Entry[]>();
     for (const entry of selectedEntries) {
-      const key = dayKey(entry.timestamp);
+      const key = dayKey(entry.occurred_at);
       const bucket = byDay.get(key);
       if (bucket) bucket.push(entry);
       else byDay.set(key, [entry]);
