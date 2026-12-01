@@ -1,9 +1,9 @@
-import { format } from "date-fns";
 import { createClient } from "@/lib/supabase/server";
 import { loadEntries } from "@/lib/entries";
 import { getHomeWidgets } from "@/actions/home";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import EntriesFeed from "@/components/entries-feed";
+import { formatAppDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,11 @@ export default async function HomePage() {
     loadEntries(ENTRIES_PAGE_SIZE),
     getHomeWidgets(),
   ]);
-  const dateLabel = format(new Date(), "EEEE, d MMMM");
+  const dateLabel = formatAppDate(new Date(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 
   return (
     <EntriesFeed

@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import {
   House,
   LayoutGrid,
+  Lightbulb,
   Plus,
   Search,
   Sparkles,
@@ -17,6 +18,7 @@ const tabs = [
   { href: "/home", icon: House },
   { href: "/search", icon: Search },
   { href: "/insights", icon: Sparkles },
+  { href: "/ideas", icon: Lightbulb },
   { href: "/categories", icon: LayoutGrid },
   { href: "/entities", icon: Tags },
 ];

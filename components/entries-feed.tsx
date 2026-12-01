@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { format, isToday, isYesterday } from "date-fns";
 import { Loader2, LogOut, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import EntryCard from "./entry-card";
@@ -16,6 +15,7 @@ import { updateEntry, deleteEntry, loadMoreEntries } from "@/actions/entries";
 import { signOut } from "@/actions/profile";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import { Entry, EntryEditData } from "@/types";
+import { appDateKey, formatAppDate, shiftDateKey } from "@/lib/dates";
 
 interface EntriesFeedProps {
   firstName: string;
@@ -27,20 +27,24 @@ interface EntriesFeedProps {
 const EASE = [0.215, 0.61, 0.355, 1] as const;
 
 export function dayKey(timestamp: string) {
-  return format(new Date(timestamp), "yyyy-MM-dd");
+  return appDateKey(timestamp);
 }
 
 export function dayLabel(key: string) {
-  const [y, m, d] = key.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  if (isToday(date)) return "Today";
-  if (isYesterday(date)) return "Yesterday";
-  return format(date, "EEEE, d MMM");
+  const today = appDateKey();
+  if (key === today) return "Today";
+  if (key === shiftDateKey(today, -1)) return "Yesterday";
+  return formatAppDate(`${key}T12:00:00+05:30`, {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 const EXAMPLE_DROPS = [
   { text: "spent ₹240 at Third Wave Coffee", dot: "#22c55e", rotate: "-rotate-2" },
   { text: "idea: weekend trip to Coorg", dot: "#a855f7", rotate: "rotate-1" },
+  { text: "today was productive — shipped a feature", dot: "#0f766e", rotate: "rotate-1" },
   { text: "finished reading Atomic Habits", dot: "#f59e0b", rotate: "-rotate-1" },
 ];
 
@@ -66,7 +70,7 @@ export default function EntriesFeed({
 
   const loadOlder = async () => {
     if (loadingOlder || loadedAll) return;
-    const before = allEntries[allEntries.length - 1]?.timestamp;
+    const before = allEntries[allEntries.length - 1]?.occurred_at;
     if (!before) return;
 
     setLoadingOlder(true);
@@ -144,7 +148,7 @@ export default function EntriesFeed({
   const groups = useMemo(() => {
     const byDay = new Map<string, Entry[]>();
     for (const entry of allEntries) {
-      const key = dayKey(entry.timestamp);
+      const key = dayKey(entry.occurred_at);
       const bucket = byDay.get(key);
       if (bucket) bucket.push(entry);
       else byDay.set(key, [entry]);

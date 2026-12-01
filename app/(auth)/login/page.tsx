@@ -33,10 +33,35 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState<string[]>(["", "", "", "", "", ""]);
   const [sending, setSending] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [showOtpInput, setShowOtpInput] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("error") === "google_signin") {
+      toast.error("Google sign-in didn’t finish. Please try again or use email.");
+      url.searchParams.delete("error");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) throw error;
+    } catch (error) {
+      console.error("[auth] Google sign-in failed:", error);
+      toast.error("Couldn’t start Google sign-in. Please try again or use email.");
+      setGoogleLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -178,7 +203,7 @@ export default function LoginPage() {
 
           <p className="relative flex items-center gap-2 text-[13px] font-medium text-white/45">
             <ShieldCheck size={15} className="text-success" />
-            Passwordless OTP · keys stay server-side · private by design
+            Sign in securely and pick up where you left off
           </p>
         </aside>
 
@@ -222,12 +247,22 @@ export default function LoginPage() {
                   <span className="font-semibold text-ink">{email}</span>. It expires in a few minutes.
                 </>
               ) : (
-                "No password to forget. We'll email you a one-time code."
+                "Continue with Google, or use a one-time email code."
               )}
             </p>
 
             {!showOtpInput ? (
               <div className="mt-8">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={googleLoading || sending}
+                  className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-line bg-white font-semibold text-ink transition-colors hover:bg-paper disabled:opacity-60"
+                >
+                  {googleLoading ? <Loader2 size={18} className="animate-spin" /> : <span aria-hidden="true" className="text-xl font-bold text-[#4285f4]">G</span>}
+                  {googleLoading ? "Connecting to Google…" : "Continue with Google"}
+                </button>
+                <div className="my-6 flex items-center gap-3 text-xs font-medium text-ink-3"><span className="h-px flex-1 bg-line" />or continue with email<span className="h-px flex-1 bg-line" /></div>
                 <label htmlFor="email" className="mb-2 block text-[13px] font-bold text-ink">
                   Email address
                 </label>
@@ -324,7 +359,7 @@ export default function LoginPage() {
             )}
 
             <p className="mt-10 border-t border-hairline pt-5 text-center text-[13px] font-medium text-ink-3">
-              New to Mindrop? The code creates your account automatically.
+              New to Mindrop? Signing in creates your account automatically.
             </p>
           </motion.div>
         </section>

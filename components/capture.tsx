@@ -14,6 +14,7 @@ import { ArrowUp, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { ALL_CATEGORY_NAMES, getCategoryConfig } from "@/constants/categories";
 import { logEntry } from "@/actions/entries";
+import { guessCategories } from "@/lib/capture-categories";
 
 const CaptureContext = createContext<{ open: () => void }>({
   open: () => {},
@@ -24,52 +25,9 @@ export const useCapture = () => useContext(CaptureContext);
 const EXAMPLES = [
   "spent ₹240 at Third Wave with Sara",
   "idea: weekend trip to Coorg in December",
+  "today was productive — shipped a feature and felt good",
   "finished reading Atomic Habits",
 ];
-
-// Instant client-side guess so the dialog never shows a wrong hardcoded
-// chip. This is only a *hint* passed to the AI — it still splits distinct
-// facts (e.g. a trip vs its fare) into separate items.
-const CATEGORY_KEYWORDS: { name: string; words: string[] }[] = [
-  {
-    name: "Travel",
-    words: ["trip", "travel", "flight", "hotel", "hostel", "bus", "train", "taxi", "cab", "vacation", "holiday", "stay", "check-in", "checkin", "airport", "station"],
-  },
-  {
-    name: "Expenses",
-    words: ["spent", "paid", "bought", "pay", "fare", "cost", "bill", "rent", "fee", "ticket", "price", "purchase", "ordered", "₹", "rs.", "rs "],
-  },
-  {
-    name: "Reading",
-    words: ["read", "reading", "book", "novel", "article", "blog"],
-  },
-  {
-    name: "Ideas",
-    words: ["idea", "thought", "startup", "plan", "someday", "what if"],
-  },
-  {
-    name: "Shopping",
-    words: ["shopping", "amazon", "flipkart", "shoes", "clothes", "shirt", "order"],
-  },
-  {
-    name: "Health",
-    words: ["gym", "run", "running", "doctor", "workout", "yoga", "sleep", "weight", "health"],
-  },
-  {
-    name: "Media",
-    words: ["movie", "watched", "song", "show", "series", "game", "anime", "podcast"],
-  },
-];
-
-function guessCategories(text: string): string[] {
-  const t = ` ${text.toLowerCase()} `;
-  const hits: string[] = [];
-  for (const { name, words } of CATEGORY_KEYWORDS) {
-    if (words.some((w) => t.includes(w))) hits.push(name);
-    if (hits.length >= 2) break;
-  }
-  return hits;
-}
 
 function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
@@ -216,11 +174,15 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
               className="mt-3 max-h-[220px] min-h-[110px] w-full resize-none bg-transparent font-display text-[22px] leading-snug text-ink outline-none placeholder:text-ink-3"
             />
 
-            {shown.length > 0 && (
+            {text.trim().length > 0 && (
               <div className="mt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[13px] font-medium text-ink-3">
-                    {override ? "You picked" : "Looks like"}
+                    {override
+                      ? "You picked"
+                      : shown.length > 0
+                        ? "Looks like"
+                        : "Let AI decide"}
                   </span>
                   {shown.map((name) => {
                     const c = getCategoryConfig(name);
@@ -240,7 +202,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     aria-expanded={pickerOpen}
                     className="rounded-full px-2 py-1 text-xs font-bold text-brand hover:underline"
                   >
-                    {pickerOpen ? "Done" : "Change"}
+                    {pickerOpen ? "Done" : shown.length > 0 ? "Change" : "Choose"}
                   </button>
                 </div>
 

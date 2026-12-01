@@ -24,6 +24,7 @@ export type Entry = {
   amount?: number;
   currency?: string;
   timestamp: string;
+  occurred_at: string;
   embedding?: number[];
   category?: Category;
   entities?: Entity[];
@@ -56,6 +57,7 @@ export type MatchDocumentsRow = {
   amount: number | null;
   currency: string | null;
   timestamp: string;
+  occurred_at: string;
   tags: string[] | null;
   embedding_doc: string | null;
   entities:
@@ -92,6 +94,7 @@ export type ClassifierItem = {
     | "travel"
     | "shopping"
     | "health"
+    | "journal"
     | "media"
     | "misc";
   entities: EntityInput[];
@@ -100,6 +103,7 @@ export type ClassifierItem = {
   summary: string;
   tags: string[];
   embedding_doc: string;
+  occurred_on: string | null;
 };
 
 export type ClassifierResult = {
@@ -130,6 +134,7 @@ export type ParsedQuery = {
     | "travel"
     | "shopping"
     | "health"
+    | "journal"
     | "media"
     | "misc"
     | null;

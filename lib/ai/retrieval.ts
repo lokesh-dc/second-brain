@@ -13,6 +13,11 @@ import {
   scheduleRetrievalLogging,
 } from "./hybrid-search";
 import { chatJSONLenient } from "./groq";
+import {
+  APP_TIME_ZONE,
+  appDateKey,
+  formatAppDate,
+} from "@/lib/dates";
 
 export interface RetrievalOptions {
   /** Override "now" (defaults to server time). Mainly useful for tests. */
@@ -43,16 +48,17 @@ const NO_MATCH_ANSWER =
 
 /** "today" / "yesterday" / "3 days ago" / "12 April" relative to `now`. */
 function describeDay(iso: string, now: Date): string {
-  const d = new Date(iso);
-  const startOfDay = (x: Date) =>
-    new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const today = appDateKey(now);
+  const entryDay = appDateKey(iso);
   const diffDays = Math.round(
-    (startOfDay(now) - startOfDay(d)) / (24 * 60 * 60 * 1000),
+    (Date.parse(`${today}T00:00:00Z`) -
+      Date.parse(`${entryDay}T00:00:00Z`)) /
+      86_400_000,
   );
   if (diffDays === 0) return "today";
   if (diffDays === 1) return "yesterday";
   if (diffDays > 1 && diffDays < 7) return `${diffDays} days ago`;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "long" });
+  return formatAppDate(iso, { day: "numeric", month: "long" });
 }
 
 function truncate(text: string, max: number): string {
@@ -75,7 +81,7 @@ function formatEntryLine(entry: Entry, now: Date): string {
     parts.push(`amount: ${entry.currency ?? ""} ${entry.amount}`.trim());
   }
   parts.push(
-    `date: ${new Date(entry.timestamp).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} (${describeDay(entry.timestamp, now)})`,
+    `date: ${formatAppDate(entry.occurred_at, { day: "numeric", month: "short" })} (${describeDay(entry.occurred_at, now)})`,
   );
   if (entry.tags && entry.tags.length > 0) {
     parts.push(`tags: ${entry.tags.join(", ")}`);
@@ -187,10 +193,11 @@ function buildPrompt(
   history: RetrievalHistoryTurn[],
   now: Date,
 ): string {
-  const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = APP_TIME_ZONE;
   const nowLabel = now.toLocaleString("en-IN", {
     dateStyle: "full",
     timeStyle: "short",
+    timeZone,
   });
 
   const historyBlock =

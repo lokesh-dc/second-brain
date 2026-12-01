@@ -9,13 +9,15 @@ import {
 import { chatJSON, type ChatMessage } from "./groq";
 import { generateEmbedding } from "./embeddings";
 import { formatCategoryName } from "@/constants/categories";
+import { appDateKey, occurredAtFromDateKey } from "@/lib/dates";
+import { isDailyReflection } from "@/lib/capture-categories";
 
 async function callClassifier(
   text: string,
   hint?: string[],
   noExamples = false,
 ): Promise<ClassifierResult> {
-  const today = new Date().toISOString().split("T")[0];
+  const today = appDateKey();
 
   const hintLine =
     hint && hint.length > 0
@@ -23,16 +25,22 @@ async function callClassifier(
       : "";
 
   const systemPrompt = `Classify this life log entry for a personal journal app.
-If the user mentions multiple distinct facts, split them into logical groups.
+Classify the user's input. A personal reflection is one journal item, even if it mentions multiple activities. These journal rules take priority over the splitting rules below.
 
 Groups should be based on:
-1. Different Categories (e.g., one 'reading' item and one 'expense' item).
+1. For non-journal inputs, different Categories (e.g., one 'reading' item and one 'expense' item).
 2. Different expense types (e.g., group all groceries together, all electronics together).
 3. An event and its cost are ALWAYS two separate items. E.g. "trip to Jibhi, bus fare 2500" must become one 'travel' item (amount null) AND one 'expense' item — never a single merged item. Costs belong only in 'expense' (or 'shopping') items; every other category gets amount null.
 
 Return ONLY valid JSON. No explanation. No markdown.
 
-Categories: expense, reading, travel, idea, shopping, health, media, misc.
+Categories: expense, reading, travel, idea, shopping, health, journal, media, misc.
+
+Use 'journal' for personal reflections, how the day went, feelings, gratitude,
+life updates, wins, struggles, or a general account of the user's day. Preserve
+the reflection as one journal item instead of splitting every activity inside it.
+If the reflection contains an explicit purchase or cost, keep the full journal
+item and create a separate expense item for the money fact.
 
 Schema:
 {"items": [{
@@ -42,7 +50,8 @@ Schema:
   "currency":"INR|USD|EUR|null",
   "summary":"one sentence past tense listing items",
   "tags":["2 to 4 lowercase tags"],
-  "embedding_doc":"string"
+  "embedding_doc":"string",
+  "occurred_on":"YYYY-MM-DD or null"
 }]}
 
 Rules for items:
@@ -51,8 +60,9 @@ Rules for items:
 - Item 2 summary: "Bought electronics: charger (500), cable (200)." (Total amount: 700)
 - Do the math: if the user gives a rate plus a quantity, record the COMPUTED TOTAL, not the rate. "2500 one way, return trip" means amount 5000. "800 per night, 3 nights" means 2400. Only multiply when the quantity is stated or clearly implied (return/round trip, nights, people); otherwise record the stated figure.
 - Show the working in the summary: "Paid 5000 for return bus fare (2500 one way)."
-- Places and people mentioned anywhere in the entry belong to EVERY item. If the trip is to Jibhi & Shoja, the travel item, the bus-fare item AND the hostel item must each list Jibhi and Shoja in their entities.
+- Attach people and places only when they relate to the specific item. A shared trip destination may be attached to that trip and its associated expenses; do not attach unrelated locations to every item.
 - Keep stated dates in the summary and embedding_doc: "Trip to Jibhi & Shoja, 2-5 Oct." Dates are part of the memory.
+- occurred_on is the calendar date when the event happened, using today's India date (${today}) to resolve words like today, yesterday and last Friday. Use null when no event date is stated or implied.
 - Always include the specific item names and their individual costs (if provided) in the 'summary' and 'embedding_doc'.
 - embedding_doc format: "[category] amount currency | item names | ${today}\\nSummary: list items and costs\\nTags: tag1, tag2"`;
 
@@ -69,7 +79,8 @@ Rules for items:
       "currency": "INR",
       "summary": "Bought groceries: milk (50) and bread (40).",
       "tags": ["groceries", "food", "daily"],
-      "embedding_doc": "[expense] 90 INR | milk, bread | ${today}\\nSummary: Bought milk (50) and bread (40)\\nTags: groceries, food"
+      "embedding_doc": "[expense] 90 INR | milk, bread | ${today}\\nSummary: Bought milk (50) and bread (40)\\nTags: groceries, food",
+      "occurred_on": null
     },
     {
       "category": "expense",
@@ -78,7 +89,8 @@ Rules for items:
       "currency": "INR",
       "summary": "Bought electronics: keyboard (1000) and mouse (300).",
       "tags": ["electronics", "tech", "accessories"],
-      "embedding_doc": "[expense] 1300 INR | keyboard, mouse | ${today}\\nSummary: Bought keyboard (1000) and mouse (300)\\nTags: electronics, tech"
+      "embedding_doc": "[expense] 1300 INR | keyboard, mouse | ${today}\\nSummary: Bought keyboard (1000) and mouse (300)\\nTags: electronics, tech",
+      "occurred_on": null
     }
   ]
 }`;
@@ -93,7 +105,8 @@ Rules for items:
       "currency": null,
       "summary": "Trip to Jibhi & Shoja, 2-5 Oct.",
       "tags": ["travel", "mountains", "october"],
-      "embedding_doc": "[travel] | Jibhi, Shoja | ${today}\\nSummary: Trip to Jibhi & Shoja, 2-5 Oct\\nTags: travel, mountains"
+      "embedding_doc": "[travel] | Jibhi, Shoja | ${today}\\nSummary: Trip to Jibhi & Shoja, 2-5 Oct\\nTags: travel, mountains",
+      "occurred_on": null
     },
     {
       "category": "expense",
@@ -102,7 +115,8 @@ Rules for items:
       "currency": "INR",
       "summary": "Paid 5000 for return bus fare to Jibhi & Shoja (2500 one way).",
       "tags": ["travel", "bus", "transport"],
-      "embedding_doc": "[expense] 5000 INR | bus fare, Jibhi, Shoja | ${today}\\nSummary: Paid 5000 for return bus fare (2500 one way)\\nTags: travel, bus"
+      "embedding_doc": "[expense] 5000 INR | bus fare, Jibhi, Shoja | ${today}\\nSummary: Paid 5000 for return bus fare (2500 one way)\\nTags: travel, bus",
+      "occurred_on": null
     },
     {
       "category": "expense",
@@ -111,7 +125,8 @@ Rules for items:
       "currency": "INR",
       "summary": "Paid 1500 for the 3-day hostel stay in Jibhi.",
       "tags": ["travel", "hostel", "stay"],
-      "embedding_doc": "[expense] 1500 INR | hostel, Jibhi, Shoja | ${today}\\nSummary: Paid 1500 for the 3-day hostel stay\\nTags: travel, hostel"
+      "embedding_doc": "[expense] 1500 INR | hostel, Jibhi, Shoja | ${today}\\nSummary: Paid 1500 for the 3-day hostel stay\\nTags: travel, hostel",
+      "occurred_on": null
     }
   ]
 }`;
@@ -145,14 +160,16 @@ async function upsertEntity(
   entity: EntityInput,
   userId: string,
 ): Promise<string | null> {
-  const type = entity.type.toLowerCase();
+  const type = entity.type.trim().toLowerCase();
+  const name = entity.name.trim();
+  if (!name || !type) return null;
 
   try {
     const { data: existing } = await sb
       .from("entities")
       .select("id")
       .eq("user_id", userId)
-      .ilike("name", entity.name)
+      .eq("name", name)
       .eq("type", type)
       .maybeSingle();
 
@@ -160,11 +177,17 @@ async function upsertEntity(
 
     const { data: created, error } = await sb
       .from("entities")
-      .insert({ user_id: userId, name: entity.name, type })
+      .insert({ user_id: userId, name, type })
       .select("id")
       .single();
 
     if (error) {
+      // Another item may have inserted this exact entity after our lookup.
+      if (error.code === "23505") {
+        const { data: concurrent } = await sb.from("entities").select("id")
+          .eq("user_id", userId).eq("name", name).eq("type", type).maybeSingle();
+        if (concurrent) return concurrent.id;
+      }
       console.error("[classifier] entity upsert failed:", error);
       return null;
     }
@@ -245,13 +268,14 @@ async function saveSingleItem(
       tags: item.tags,
       embedding_doc: item.embedding_doc,
       embedding,
+      occurred_at: occurredAtFromDateKey(item.occurred_on),
     })
     .select("id")
     .single();
 
   if (entryError || !entry) {
     console.error("[classifier] entry insert failed:", entryError);
-    return;
+    throw entryError ?? new Error("Entry insert returned no row");
   }
 
   if (item.entities.length > 0) {
@@ -259,8 +283,7 @@ async function saveSingleItem(
       item.entities.map((e) => upsertEntity(sb, e, userId)),
     );
 
-    const links = entityIds
-      .filter((id): id is string => id !== null)
+    const links = [...new Set(entityIds.filter((id): id is string => id !== null))]
       .map((entityId) => ({ entry_id: entry.id, entity_id: entityId }));
 
     if (links.length > 0) {
@@ -309,8 +332,28 @@ export async function classifyItems(rawText: string, hint?: string[]): Promise<C
     if (looksEchoed(rawText, items)) return [fallbackItem(rawText)];
   }
 
-  const withShared = propagateSharedEntities(items);
-  return withShared.length === 0 ? [fallbackItem(rawText)] : withShared;
+  if (items.length === 0) return [fallbackItem(rawText)];
+
+  // Preserve a reflection as one complete entry even if the model also splits
+  // individual activities. Explicit expense items remain separate.
+  const journal = items.find((item) => item.category.toLowerCase() === "journal");
+  const userChoseOtherCategory = hint?.length && !hint.some((c) => c.toLowerCase() === "journal");
+  if ((journal || isDailyReflection(rawText)) && !userChoseOtherCategory) {
+    const base = journal ?? items[0];
+    const reflection: ClassifierItem = {
+      ...base,
+      category: "journal",
+      summary: rawText,
+      amount: null,
+      currency: null,
+      embedding_doc: `[journal] | ${appDateKey()}\nSummary: ${rawText}`,
+    };
+    const mentionsExpense = /(?:₹|\$|€|\b(?:spent|paid|bought|cost|fare|bill|fees?|rupees?|rs|inr|usd|eur)\b)/i.test(rawText);
+    return [reflection, ...items.filter((item) =>
+      mentionsExpense && item.category.toLowerCase() === "expense" && item.amount != null,
+    )];
+  }
+  return items;
 }
 
 /**
@@ -336,37 +379,6 @@ function looksEchoed(input: string, items: ClassifierItem[]): boolean {
   return hasContent;
 }
 
-// Backstop for the "shared places" prompt rule: places, people and events
-// mentioned in ANY split item are attached to EVERY item, so "trip to Jibhi
-// + bus fare + hostel" keeps Jibhi on all three entries even if the model
-// only listed it on the first. Item-specific entities (milk, keyboard) are
-// never spread — only place/person/event types propagate.
-const SHARED_ENTITY_TYPES = new Set(["place", "person", "event"]);
-
-function propagateSharedEntities(items: ClassifierItem[]): ClassifierItem[] {
-  const shared = new Map<string, EntityInput>();
-  for (const item of items) {
-    for (const e of item.entities ?? []) {
-      const key = e.name.trim().toLowerCase();
-      if (!key || shared.has(key)) continue;
-      if (!SHARED_ENTITY_TYPES.has((e.type || "").toLowerCase())) continue;
-      shared.set(key, { name: e.name.trim(), type: e.type.trim().toLowerCase() });
-    }
-  }
-  if (shared.size === 0) return items;
-
-  return items.map((item) => {
-    const seen = new Set(
-      (item.entities ?? []).map((e) => e.name.trim().toLowerCase()),
-    );
-    const missing = [...shared.values()].filter(
-      (e) => !seen.has(e.name.toLowerCase()),
-    );
-    if (missing.length === 0) return item;
-    return { ...item, entities: [...(item.entities ?? []), ...missing] };
-  });
-}
-
 export async function classifyAndSave(
   sb: SupabaseClient,
   rawText: string,
@@ -378,7 +390,7 @@ export async function classifyAndSave(
 }
 
 function buildEmbeddingDoc(data: EntryEditData): string {
-  const today = new Date().toISOString().split("T")[0];
+  const today = appDateKey();
   const entityNames = data.entities.map((e) => e.name).join(", ") || "general";
   return `[${data.category}] ${data.amount ?? ""} ${data.currency ?? ""} | ${entityNames} | ${today}\nSummary: ${data.summary || data.raw_text}\nTags: ${data.tags.join(", ")}`;
 }
@@ -451,6 +463,9 @@ export async function enrichEntryEdit(
         tags: merged.tags,
         embedding_doc: embeddingDoc,
         embedding,
+        ...(ai.occurred_on
+          ? { occurred_at: occurredAtFromDateKey(ai.occurred_on) }
+          : {}),
       })
       .eq("id", entryId)
       .eq("user_id", userId);
@@ -515,7 +530,7 @@ function mergeEntities(
 }
 
 function fallbackItem(rawText: string): ClassifierItem {
-  const today = new Date().toISOString().split("T")[0];
+  const today = appDateKey();
   return {
     category: "misc",
     entities: [],
@@ -524,5 +539,6 @@ function fallbackItem(rawText: string): ClassifierItem {
     summary: rawText,
     tags: ["misc"],
     embedding_doc: `[misc] | general | ${today}\nSummary: ${rawText}`,
+    occurred_on: null,
   };
 }

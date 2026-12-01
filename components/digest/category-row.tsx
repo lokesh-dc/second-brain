@@ -16,6 +16,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   idea: "#7F77DD",
   shopping: "#D4537E",
   health: "#D85A30",
+  journal: "#0F766E",
   misc: "#8c8c8c",
 };
 
@@ -41,6 +42,9 @@ export function DigestCategoryRow({
             ? "shopping"
             : category.toLowerCase().includes("health")
               ? "health"
+              : category.toLowerCase().includes("journal") ||
+                  category.toLowerCase().includes("daily")
+                ? "journal"
               : "misc";
 
   const accentColor = CATEGORY_COLORS[normalizedCat] || CATEGORY_COLORS.misc;

@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -16,6 +15,7 @@ import { Entry, EntryEditData } from "@/types";
 import { getCategoryConfig, formatCategoryName, ALL_CATEGORY_NAMES } from "@/constants/categories";
 import { formatEntityName } from "@/constants/entities";
 import { useIsDesktop } from "@/hooks/use-media-query";
+import { formatAppDate } from "@/lib/dates";
 
 interface EntrySheetProps {
   entry: Entry | null;
@@ -413,17 +413,34 @@ function EntryContent({
             </section>
           )}
 
-          {/* Logged at */}
+          {/* Occurred at */}
           <section>
             <h3 className="mb-2 text-xs font-bold uppercase tracking-widest text-ink-3">
-              Logged At
+              Happened
             </h3>
             <p className="font-medium tabular-nums text-ink-2">
-              {format(
-                new Date(entry.timestamp),
-                "EEEE, d MMMM yyyy 'at' h:mm a",
-              )}
+              {formatAppDate(entry.occurred_at, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: true,
+              })}
             </p>
+            {entry.timestamp !== entry.occurred_at && (
+              <p className="mt-1 text-xs text-ink-3">
+                Logged {formatAppDate(entry.timestamp, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  hour12: true,
+                })}
+              </p>
+            )}
           </section>
         </>
       )}

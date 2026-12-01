@@ -49,7 +49,7 @@ export default function EntityDetailScreen({
   const groups = useMemo(() => {
     const byDay = new Map<string, Entry[]>();
     for (const entry of entries) {
-      const key = dayKey(entry.timestamp);
+      const key = dayKey(entry.occurred_at);
       const bucket = byDay.get(key);
       if (bucket) bucket.push(entry);
       else byDay.set(key, [entry]);

@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { Digest } from "@/types";
+import { appDateRange, formatAppDate } from "@/lib/dates";
 
 export type HomeWidgets = {
   todayCount: number;
@@ -30,7 +31,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
     weekCount: 0,
     monthSpend: 0,
     monthSpendCurrency: "INR",
-    monthLabel: new Date().toLocaleString("en-US", { month: "long" }),
+    monthLabel: formatAppDate(new Date(), { month: "long" }),
     topCategory: null,
     totalDrops: 0,
     briefing: null,
@@ -43,19 +44,24 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
   if (!user) return fallback;
 
   const now = new Date();
-  const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const todayRange = appDateRange("today", now);
+  const weekRange = appDateRange("this_week", now);
+  const monthRange = appDateRange("this_month", now);
+  const startOfToday = new Date(todayRange.from);
+  const startOfWeek = new Date(weekRange.from);
+  const monthStart = new Date(monthRange.from);
+  const rollingCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const cutoff = new Date(
+    Math.min(rollingCutoff.getTime(), monthStart.getTime()),
+  ).toISOString();
 
   const [{ data: rows, error }, { data: cachedDigest }] = await Promise.all([
     sb
       .from("entries")
-      .select("timestamp, amount, currency, category:categories(name)")
+      .select("timestamp, occurred_at, created_at, amount, currency, category:categories(name)")
       .eq("user_id", user.id)
-      .gte("timestamp", cutoff)
-      .order("timestamp", { ascending: false })
+      .gte("occurred_at", cutoff)
+      .order("occurred_at", { ascending: false })
       .limit(500),
     sb
       .from("digests")
@@ -71,6 +77,8 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
 
   type Row = {
     timestamp: string;
+    occurred_at: string;
+    created_at: string;
     amount: number | null;
     currency: string | null;
     category: { name: string } | { name: string }[] | null;
@@ -85,7 +93,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
   const currencyCounts = new Map<string, number>();
 
   for (const r of list) {
-    const ts = new Date(r.timestamp);
+    const ts = new Date(r.occurred_at);
     const raw = Array.isArray(r.category) ? r.category[0] : r.category;
     const catName = raw?.name ?? "misc";
 
@@ -126,7 +134,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
     // shows the "generate" CTA instead of stale text.
     const predatesToday = generatedAt < startOfToday.getTime();
     const hasNewer = list.some(
-      (r) => new Date(r.timestamp).getTime() > generatedAt,
+      (r) => new Date(r.created_at).getTime() > generatedAt,
     );
     if (ageH < 24 && !predatesToday && !hasNewer && typeof cachedDigest.narrative === "string") {
       const raw = cachedDigest.raw_data as Digest["raw_data"] | null;
@@ -144,7 +152,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
     weekCount,
     monthSpend,
     monthSpendCurrency,
-    monthLabel: now.toLocaleString("en-US", { month: "long" }),
+    monthLabel: formatAppDate(now, { month: "long" }),
     topCategory,
     totalDrops: totalDrops ?? list.length,
     briefing,

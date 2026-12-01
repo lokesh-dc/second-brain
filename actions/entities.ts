@@ -35,7 +35,7 @@ export async function getEntities(): Promise<EntityWithMeta[]> {
     .from("entities")
     .select(
       `id, user_id, name, type,
-       entry_entities(entry:entries(id, user_id, timestamp, amount, currency))`,
+       entry_entities(entry:entries(id, user_id, occurred_at, amount, currency))`,
     )
     .eq("user_id", user.id)
     .order("name", { ascending: true });
@@ -46,7 +46,7 @@ export async function getEntities(): Promise<EntityWithMeta[]> {
   }
 
   type Row = Entity & {
-    entry_entities?: { entry: { id: string; user_id: string; timestamp: string; amount: number | null; currency: string | null } | null }[];
+    entry_entities?: { entry: { id: string; user_id: string; occurred_at: string; amount: number | null; currency: string | null } | null }[];
   };
 
   return (data as unknown as Row[]).map((row) => {
@@ -67,7 +67,7 @@ export async function getEntities(): Promise<EntityWithMeta[]> {
           currencyCounts.set(e.currency, (currencyCounts.get(e.currency) ?? 0) + 1);
         }
       }
-      if (!lastSeen || e.timestamp > lastSeen) lastSeen = e.timestamp;
+      if (!lastSeen || e.occurred_at > lastSeen) lastSeen = e.occurred_at;
     }
 
     const { entry_entities: _links, ...entity } = row;
@@ -123,7 +123,7 @@ export async function getEntityDetails(
     .filter(
       (e): e is RawEntry => !!e && (e as RawEntry).user_id === user.id,
     )
-    .sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp));
+    .sort((a, b) => +new Date(b.occurred_at) - +new Date(a.occurred_at));
 
   const entries = normalizeEntries(raws);
 
@@ -145,8 +145,8 @@ export async function getEntityDetails(
         ? e.category.name
         : "misc";
     catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
-    if (!firstSeen || e.timestamp < firstSeen) firstSeen = e.timestamp;
-    if (!lastSeen || e.timestamp > lastSeen) lastSeen = e.timestamp;
+    if (!firstSeen || e.occurred_at < firstSeen) firstSeen = e.occurred_at;
+    if (!lastSeen || e.occurred_at > lastSeen) lastSeen = e.occurred_at;
   }
 
   return {

@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import { Entry } from "@/types";
 import { formatCategoryName, getCategoryConfig } from "@/constants/categories";
 import { formatEntityName } from "@/constants/entities";
+import { formatAppDate } from "@/lib/dates";
 
 interface EntryCardProps {
   entry: Entry;
@@ -17,7 +17,6 @@ export default function EntryCard({ entry, onPress }: EntryCardProps) {
   const config = getCategoryConfig(categoryName);
   const Icon = config.icon;
 
-  const dateObj = new Date(entry.timestamp);
   const isExpense = categoryName.toLowerCase().includes("expense");
 
   const amount =
@@ -55,7 +54,11 @@ export default function EntryCard({ entry, onPress }: EntryCardProps) {
           {categoryName}
         </span>
         <span className="ml-auto shrink-0 text-[11px] font-medium tabular-nums text-ink-3">
-          {format(dateObj, "h:mm a")}
+          {formatAppDate(entry.occurred_at, {
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          })}
         </span>
       </div>
 
