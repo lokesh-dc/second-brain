@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-labelledby="title">
+  <title id="title">A journal, coffee, and the small moments of a day</title>
+  <rect width="800" height="420" fill="#e9e7f8"/>
+  <circle cx="685" cy="72" r="120" fill="#d9d5f5"/>
+  <path d="M0 322 Q190 278 400 328 T800 300 V420 H0Z" fill="#c9c4ed"/>
+  <ellipse cx="412" cy="345" rx="260" ry="28" fill="#aaa4d7" opacity=".3"/>
+  <g transform="translate(214 57) rotate(-7 170 145)">
+    <rect x="5" y="8" width="347" height="276" rx="20" fill="#8982c5"/>
+    <rect width="347" height="276" rx="20" fill="#fffdf8"/>
+    <path d="M174 0v276" stroke="#e5e1dd" stroke-width="3"/>
+    <path d="M32 62h99M32 82h110M32 102h80M32 145h98M32 165h110M32 185h67" stroke="#ccc9d8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M207 73h97M207 94h76M207 156h99M207 177h78" stroke="#ccc9d8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M218 225c18-31 35-31 51 0 13-21 26-19 37 0" fill="none" stroke="#8c83d9" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(566 220)"><ellipse cx="70" cy="102" rx="80" ry="15" fill="#aaa4d7" opacity=".4"/><circle cx="66" cy="52" r="57" fill="#fffdf8"/><circle cx="66" cy="52" r="40" fill="#946f5d"/><path d="M118 31c42-4 40 48 2 43" fill="none" stroke="#fffdf8" stroke-width="13"/></g>
+  <g fill="#7f77dd"><path d="M135 83l5 16 16 5-16 5-5 16-5-16-16-5 16-5z"/><path d="M666 115l4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/></g>
+  <rect x="70" y="211" width="108" height="71" rx="14" fill="#fffdf8" transform="rotate(9 70 211)"/>
+  <path d="M94 239h57M94 253h39" stroke="#c4bddf" stroke-width="6" stroke-linecap="round"/>
+</svg>

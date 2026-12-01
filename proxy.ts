@@ -28,10 +28,10 @@ export async function proxy(request: NextRequest) {
   );
 
   const path = request.nextUrl.pathname;
-  const onboarded =
-    request.cookies.get("onboarding_complete")?.value === "true";
-
   const { data: { user } } = await supabase.auth.getUser();
+
+  // OAuth callbacks must exchange their code before setup redirects run.
+  if (path === "/auth/callback") return response;
 
   // ---- Signed out ----
   if (!user) {
@@ -40,12 +40,6 @@ export async function proxy(request: NextRequest) {
     }
     if (path === "/setup") {
       return NextResponse.redirect(new URL("/login", request.url));
-    }
-    if (path === "/" && onboarded) {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-    if (path === "/login" && !onboarded) {
-      return NextResponse.redirect(new URL("/", request.url));
     }
     return response;
   }
