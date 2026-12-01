@@ -14,6 +14,7 @@ import { ArrowUp, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { ALL_CATEGORY_NAMES, getCategoryConfig } from "@/constants/categories";
 import { logEntry } from "@/actions/entries";
+import { guessCategories } from "@/lib/capture-categories";
 
 const CaptureContext = createContext<{ open: () => void }>({
   open: () => {},
@@ -27,54 +28,6 @@ const EXAMPLES = [
   "today was productive — shipped a feature and felt good",
   "finished reading Atomic Habits",
 ];
-
-// Instant client-side guess so the dialog never shows a wrong hardcoded
-// chip. This is only a *hint* passed to the AI — it still splits distinct
-// facts (e.g. a trip vs its fare) into separate items.
-const CATEGORY_KEYWORDS: { name: string; words: string[] }[] = [
-  {
-    name: "Travel",
-    words: ["trip", "travel", "flight", "hotel", "hostel", "bus", "train", "taxi", "cab", "vacation", "holiday", "stay", "check-in", "checkin", "airport", "station"],
-  },
-  {
-    name: "Expenses",
-    words: ["spent", "paid", "bought", "pay", "fare", "cost", "bill", "rent", "fee", "ticket", "price", "purchase", "ordered", "₹", "rs.", "rs "],
-  },
-  {
-    name: "Reading",
-    words: ["read", "reading", "book", "novel", "article", "blog"],
-  },
-  {
-    name: "Ideas",
-    words: ["idea", "thought", "startup", "plan", "someday", "what if"],
-  },
-  {
-    name: "Shopping",
-    words: ["shopping", "amazon", "flipkart", "shoes", "clothes", "shirt", "order"],
-  },
-  {
-    name: "Health",
-    words: ["gym", "run", "running", "doctor", "workout", "yoga", "sleep", "weight", "health"],
-  },
-  {
-    name: "Journal",
-    words: ["today was", "today i", "yesterday i", "my day", "felt", "feeling", "grateful", "reflection", "journal", "diary", "good day", "bad day"],
-  },
-  {
-    name: "Media",
-    words: ["movie", "watched", "song", "show", "series", "game", "anime", "podcast"],
-  },
-];
-
-function guessCategories(text: string): string[] {
-  const t = ` ${text.toLowerCase()} `;
-  const hits: string[] = [];
-  for (const { name, words } of CATEGORY_KEYWORDS) {
-    if (words.some((w) => t.includes(w))) hits.push(name);
-    if (hits.length >= 2) break;
-  }
-  return hits;
-}
 
 function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();

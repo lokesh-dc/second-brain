@@ -56,6 +56,7 @@ export async function logEntry(
     revalidatePath("/categories");
     revalidatePath("/entities");
     revalidatePath("/insights");
+    revalidatePath("/ideas");
     return { ok: true };
   } catch (err) {
     console.error("[logEntry] failed:", err);
@@ -87,6 +88,7 @@ export async function updateEntry(
     revalidatePath("/categories");
     revalidatePath("/entities");
     revalidatePath("/insights");
+    revalidatePath("/ideas");
 
     // Background AI pass: fill in entities, tags, amount, embedding, etc.
     after(async () => {
@@ -97,6 +99,7 @@ export async function updateEntry(
         revalidatePath("/categories");
         revalidatePath("/entities");
         revalidatePath("/insights");
+        revalidatePath("/ideas");
       } catch (err) {
         console.error("[updateEntry] background enrichment failed:", err);
       }
@@ -138,5 +141,6 @@ export async function deleteEntry(
   revalidatePath("/categories");
   revalidatePath("/entities");
   revalidatePath("/insights");
+  revalidatePath("/ideas");
   return { ok: true };
 }

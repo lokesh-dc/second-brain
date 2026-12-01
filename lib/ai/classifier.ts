@@ -10,6 +10,7 @@ import { chatJSON, type ChatMessage } from "./groq";
 import { generateEmbedding } from "./embeddings";
 import { formatCategoryName } from "@/constants/categories";
 import { appDateKey, occurredAtFromDateKey } from "@/lib/dates";
+import { isDailyReflection } from "@/lib/capture-categories";
 
 async function callClassifier(
   text: string,
@@ -24,10 +25,10 @@ async function callClassifier(
       : "";
 
   const systemPrompt = `Classify this life log entry for a personal journal app.
-If the user mentions multiple distinct facts, split them into logical groups.
+Classify the user's input. A personal reflection is one journal item, even if it mentions multiple activities. These journal rules take priority over the splitting rules below.
 
 Groups should be based on:
-1. Different Categories (e.g., one 'reading' item and one 'expense' item).
+1. For non-journal inputs, different Categories (e.g., one 'reading' item and one 'expense' item).
 2. Different expense types (e.g., group all groceries together, all electronics together).
 3. An event and its cost are ALWAYS two separate items. E.g. "trip to Jibhi, bus fare 2500" must become one 'travel' item (amount null) AND one 'expense' item — never a single merged item. Costs belong only in 'expense' (or 'shopping') items; every other category gets amount null.
 
@@ -59,7 +60,7 @@ Rules for items:
 - Item 2 summary: "Bought electronics: charger (500), cable (200)." (Total amount: 700)
 - Do the math: if the user gives a rate plus a quantity, record the COMPUTED TOTAL, not the rate. "2500 one way, return trip" means amount 5000. "800 per night, 3 nights" means 2400. Only multiply when the quantity is stated or clearly implied (return/round trip, nights, people); otherwise record the stated figure.
 - Show the working in the summary: "Paid 5000 for return bus fare (2500 one way)."
-- Places and people mentioned anywhere in the entry belong to EVERY item. If the trip is to Jibhi & Shoja, the travel item, the bus-fare item AND the hostel item must each list Jibhi and Shoja in their entities.
+- Attach people and places only when they relate to the specific item. A shared trip destination may be attached to that trip and its associated expenses; do not attach unrelated locations to every item.
 - Keep stated dates in the summary and embedding_doc: "Trip to Jibhi & Shoja, 2-5 Oct." Dates are part of the memory.
 - occurred_on is the calendar date when the event happened, using today's India date (${today}) to resolve words like today, yesterday and last Friday. Use null when no event date is stated or implied.
 - Always include the specific item names and their individual costs (if provided) in the 'summary' and 'embedding_doc'.
@@ -159,14 +160,16 @@ async function upsertEntity(
   entity: EntityInput,
   userId: string,
 ): Promise<string | null> {
-  const type = entity.type.toLowerCase();
+  const type = entity.type.trim().toLowerCase();
+  const name = entity.name.trim();
+  if (!name || !type) return null;
 
   try {
     const { data: existing } = await sb
       .from("entities")
       .select("id")
       .eq("user_id", userId)
-      .ilike("name", entity.name)
+      .eq("name", name)
       .eq("type", type)
       .maybeSingle();
 
@@ -174,11 +177,17 @@ async function upsertEntity(
 
     const { data: created, error } = await sb
       .from("entities")
-      .insert({ user_id: userId, name: entity.name, type })
+      .insert({ user_id: userId, name, type })
       .select("id")
       .single();
 
     if (error) {
+      // Another item may have inserted this exact entity after our lookup.
+      if (error.code === "23505") {
+        const { data: concurrent } = await sb.from("entities").select("id")
+          .eq("user_id", userId).eq("name", name).eq("type", type).maybeSingle();
+        if (concurrent) return concurrent.id;
+      }
       console.error("[classifier] entity upsert failed:", error);
       return null;
     }
@@ -274,8 +283,7 @@ async function saveSingleItem(
       item.entities.map((e) => upsertEntity(sb, e, userId)),
     );
 
-    const links = entityIds
-      .filter((id): id is string => id !== null)
+    const links = [...new Set(entityIds.filter((id): id is string => id !== null))]
       .map((entityId) => ({ entry_id: entry.id, entity_id: entityId }));
 
     if (links.length > 0) {
@@ -324,8 +332,28 @@ export async function classifyItems(rawText: string, hint?: string[]): Promise<C
     if (looksEchoed(rawText, items)) return [fallbackItem(rawText)];
   }
 
-  const withShared = propagateSharedEntities(items);
-  return withShared.length === 0 ? [fallbackItem(rawText)] : withShared;
+  if (items.length === 0) return [fallbackItem(rawText)];
+
+  // Preserve a reflection as one complete entry even if the model also splits
+  // individual activities. Explicit expense items remain separate.
+  const journal = items.find((item) => item.category.toLowerCase() === "journal");
+  const userChoseOtherCategory = hint?.length && !hint.some((c) => c.toLowerCase() === "journal");
+  if ((journal || isDailyReflection(rawText)) && !userChoseOtherCategory) {
+    const base = journal ?? items[0];
+    const reflection: ClassifierItem = {
+      ...base,
+      category: "journal",
+      summary: rawText,
+      amount: null,
+      currency: null,
+      embedding_doc: `[journal] | ${appDateKey()}\nSummary: ${rawText}`,
+    };
+    const mentionsExpense = /(?:₹|\$|€|\b(?:spent|paid|bought|cost|fare|bill|fees?|rupees?|rs|inr|usd|eur)\b)/i.test(rawText);
+    return [reflection, ...items.filter((item) =>
+      mentionsExpense && item.category.toLowerCase() === "expense" && item.amount != null,
+    )];
+  }
+  return items;
 }
 
 /**
@@ -349,37 +377,6 @@ function looksEchoed(input: string, items: ClassifierItem[]): boolean {
     }
   }
   return hasContent;
-}
-
-// Backstop for the "shared places" prompt rule: places, people and events
-// mentioned in ANY split item are attached to EVERY item, so "trip to Jibhi
-// + bus fare + hostel" keeps Jibhi on all three entries even if the model
-// only listed it on the first. Item-specific entities (milk, keyboard) are
-// never spread — only place/person/event types propagate.
-const SHARED_ENTITY_TYPES = new Set(["place", "person", "event"]);
-
-function propagateSharedEntities(items: ClassifierItem[]): ClassifierItem[] {
-  const shared = new Map<string, EntityInput>();
-  for (const item of items) {
-    for (const e of item.entities ?? []) {
-      const key = e.name.trim().toLowerCase();
-      if (!key || shared.has(key)) continue;
-      if (!SHARED_ENTITY_TYPES.has((e.type || "").toLowerCase())) continue;
-      shared.set(key, { name: e.name.trim(), type: e.type.trim().toLowerCase() });
-    }
-  }
-  if (shared.size === 0) return items;
-
-  return items.map((item) => {
-    const seen = new Set(
-      (item.entities ?? []).map((e) => e.name.trim().toLowerCase()),
-    );
-    const missing = [...shared.values()].filter(
-      (e) => !seen.has(e.name.toLowerCase()),
-    );
-    if (missing.length === 0) return item;
-    return { ...item, entities: [...(item.entities ?? []), ...missing] };
-  });
 }
 
 export async function classifyAndSave(

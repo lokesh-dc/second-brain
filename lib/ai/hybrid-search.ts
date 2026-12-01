@@ -227,13 +227,18 @@ export async function hybridSearch(
     p_entity_name?: string;
   } = {};
 
-  if (parsed.category_filter) filters.p_category = parsed.category_filter;
+  // A journal can contain activities from several categories. Allow it into
+  // semantic search for non-financial questions so older journal drops remain
+  // discoverable even when they have no separately extracted activity.
+  const includeJournal = !!parsed.category_filter &&
+    !["expense", "shopping", "journal"].includes(parsed.category_filter);
+  if (parsed.category_filter && !includeJournal) filters.p_category = parsed.category_filter;
   if (parsed.time_filter.from) filters.p_from = parsed.time_filter.from;
   if (parsed.time_filter.to) filters.p_to = parsed.time_filter.to;
   const entityTok = parsed.entity_filter
     ? entityToken(parsed.entity_filter)
     : null;
-  if (entityTok) filters.p_entity_name = entityTok;
+  if (entityTok && !includeJournal) filters.p_entity_name = entityTok;
 
   const [vectorRes, structuredRes] = await Promise.all([
     sb.rpc("match_documents_filtered", {
@@ -260,7 +265,10 @@ export async function hybridSearch(
         const { data: cats } = await sb
           .from("categories")
           .select("id")
-          .ilike("name", `%${parsed.category_filter}%`);
+          .eq("user_id", userId)
+          .or(includeJournal
+            ? `name.ilike.%${parsed.category_filter}%,name.ilike.%journal%`
+            : `name.ilike.%${parsed.category_filter}%`);
         if (cats && cats.length > 0) {
           query = query.in("category_id", cats.map((c) => c.id));
         }
@@ -284,7 +292,10 @@ export async function hybridSearch(
     );
   }
 
-  const vectorEntries: Entry[] = ((vectorRes.data ?? []) as MatchDocumentsRow[]).map(toEntry);
+  const vectorEntries: Entry[] = ((vectorRes.data ?? []) as MatchDocumentsRow[]).map(toEntry)
+    .filter((e) => !includeJournal ||
+      e.category?.name.toLowerCase().includes(parsed.category_filter!) ||
+      e.category?.name.toLowerCase().includes("journal"));
 
   // Normalize the nested join into a flat entities array
   const structuredEntries: Entry[] = (
@@ -293,9 +304,8 @@ export async function hybridSearch(
 
   const filteredStructured = entityTok
     ? structuredEntries.filter((e) =>
-        e.entities?.some((ee) =>
-          ee.name?.toLowerCase().includes(entityTok),
-        ),
+        e.entities?.some((ee) => ee.name?.toLowerCase().includes(entityTok)) ||
+        `${e.raw_text} ${e.summary ?? ""}`.toLowerCase().includes(entityTok),
       )
     : structuredEntries;
 
