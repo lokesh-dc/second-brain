@@ -3,7 +3,7 @@ import { hasRecentSetupCheck, rememberCompletedSetup } from "@/lib/supabase/setu
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const APP_PATHS = ["/home", "/search", "/insights", "/categories", "/entities", "/ideas"];
+const APP_PATHS = ["/home", "/search", "/insights", "/categories", "/entities", "/ideas", "/profile"];
 
 export async function proxy(request: NextRequest) {
   // The callback must exchange its OAuth code before any session work.
