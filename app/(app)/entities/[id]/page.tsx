@@ -17,7 +17,6 @@ export default async function EntityPage({
     <EntityDetailScreen
       entity={res.entity}
       entries={res.entries}
-      stats={res.stats}
     />
   );
 }

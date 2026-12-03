@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import ProfileAvatar from "./profile-avatar";
+import type { AccountProfile } from "@/lib/supabase/profile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
@@ -18,6 +20,7 @@ import { Entry, EntryEditData } from "@/types";
 import { appDateKey, formatAppDate, shiftDateKey } from "@/lib/dates";
 
 interface EntriesFeedProps {
+  profile: AccountProfile;
   firstName: string;
   dateLabel: string;
   initialEntries: Entry[];
@@ -50,6 +53,7 @@ const EXAMPLE_DROPS = [
 
 export default function EntriesFeed({
   firstName,
+  profile,
   dateLabel,
   initialEntries,
   widgets,
@@ -201,6 +205,7 @@ export default function EntriesFeed({
             <span className="text-brand">.</span>
           </h1>
           <div className="flex shrink-0 items-center gap-3">
+            <Link href="/profile" aria-label="Open your profile" className="md:hidden"><ProfileAvatar profile={profile} /></Link>
             {((widgets?.totalDrops ?? allEntries.length) > 0) && (
               <p className="text-xs font-medium tabular-nums text-ink-3">
                 {(widgets?.totalDrops ?? allEntries.length)}{" "}

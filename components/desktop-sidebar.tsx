@@ -12,6 +12,9 @@ import {
   Sparkles,
   Tags,
 } from "lucide-react";
+import Link from "next/link";
+import ProfileAvatar from "./profile-avatar";
+import type { AccountProfile } from "@/lib/supabase/profile";
 import { signOut } from "@/actions/profile";
 import { useCapture } from "./capture";
 
@@ -24,7 +27,7 @@ const tabs = [
   { href: "/entities", icon: Tags, label: "Entities" },
 ];
 
-export default function DesktopSidebar() {
+export default function DesktopSidebar({ profile }: { profile: AccountProfile }) {
   const pathname = usePathname();
   const router = useRouter();
   const { open: openCapture } = useCapture();
@@ -79,6 +82,7 @@ export default function DesktopSidebar() {
 
       {/* New drop + Sign out */}
       <div className="space-y-2 px-3 pb-5">
+        <Link href="/profile" aria-label="Open your profile" className="mb-3 flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-paper"><ProfileAvatar profile={profile} /><span className="min-w-0"><span className="block truncate text-sm font-semibold">{profile.name}</span><span className="block truncate text-[11px] text-ink-3">{profile.email || "Your account"}</span></span></Link>
         <button
           onClick={openCapture}
           className="group flex h-11 w-full items-center gap-2.5 rounded-xl bg-ink px-3 text-white transition-transform hover:scale-[1.01] active:scale-[0.99]"
