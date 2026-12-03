@@ -215,7 +215,7 @@ export default function SearchScreen({ allEntries }: SearchScreenProps) {
     sourcesTurnId != null ? (entriesByTurn.get(sourcesTurnId) ?? []) : [];
 
   return (
-    <main className="mx-auto min-h-dvh max-w-lg pb-32 md:max-w-4xl md:pb-16">
+    <main className="mx-auto min-h-dvh max-w-lg pb-32 md:max-w-none 2xl:max-w-[1440px] md:pb-16">
       {/* Header */}
       <header className="flex items-center px-5 py-4 md:px-8">
         <button
@@ -266,7 +266,7 @@ export default function SearchScreen({ allEntries }: SearchScreenProps) {
           underneath don't visually merge with them */}
       <div className="fixed inset-x-0 bottom-0 z-50 md:left-[var(--sidebar-w)]">
         <div className="bg-gradient-to-t from-paper via-paper/90 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] pt-8 backdrop-blur-[2px] md:px-8">
-          <div className="mx-auto max-w-lg md:max-w-4xl">
+          <div className="mx-auto max-w-lg md:max-w-none 2xl:max-w-[1440px]">
             <FollowupBar followups={visibleFollowups} onFollowup={handleSearch} />
             <InputBar
               onSubmit={handleSearch}

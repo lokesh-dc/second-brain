@@ -49,7 +49,7 @@ export default function EntityIndexScreen({
   const total = entities.length;
 
   return (
-    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-4xl md:px-8 md:pb-16">
+    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-none 2xl:max-w-[1440px] md:px-8 md:pb-16">
       <header>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-3">
           people · places · books · brands
@@ -125,7 +125,7 @@ export default function EntityIndexScreen({
               nothing matches “{query.trim()}”.
             </p>
           ) : (
-            <div className="mt-5 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+            <div className="mt-5 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 xl:grid-cols-4">
               {filtered.map((entity, i) => {
                 const Icon = entityIconFor(entity.type);
                 const spend = formatSpend(entity.spendTotal, entity.spendCurrency);

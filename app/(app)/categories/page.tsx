@@ -1,14 +1,16 @@
 import { loadCategoriesWithCounts } from "@/lib/categories";
-import { loadEntries } from "@/lib/entries";
+import { loadAllCategoryEntries } from "@/lib/entries";
+import { getCategoryOptions } from "@/actions/categories";
 import CategoriesScreen from "@/components/categories-screen";
 
 export const dynamic = "force-dynamic";
 
 export default async function CategoriesPage() {
-  const [categories, entries] = await Promise.all([
+  const [categories, entries, options] = await Promise.all([
     loadCategoriesWithCounts(),
-    loadEntries(),
+    loadAllCategoryEntries(),
+    getCategoryOptions(),
   ]);
 
-  return <CategoriesScreen categories={categories} entries={entries} />;
+  return <CategoriesScreen categories={categories} entries={entries} subcategories={options.subcategories} />;
 }

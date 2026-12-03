@@ -36,6 +36,7 @@ export async function logEntry(
   hintCategories?: string[],
   occurredOn?: string,
   suggestedEntityIds?: string[],
+  selectedSubcategoryId?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, error: "Empty input" };
@@ -68,7 +69,14 @@ export async function logEntry(
         typeof entity.name === "string" && entity.name.length > 0 && entity.name.length <= 120 && typeof entity.type === "string" && entity.type.length > 0 && entity.type.length <= 40,
       );
     }
-    await classifyAndSave(sb, trimmed, user.id, hint, occurredOn, entityHints);
+    let selectedSubcategory: { category: string; name: string } | undefined;
+    if (selectedSubcategoryId) {
+      const { data: sub, error } = await sb.from("subcategories").select("name, category:categories(name)").eq("id", selectedSubcategoryId).eq("user_id", user.id).maybeSingle();
+      const category = sub?.category as unknown as { name: string } | null;
+      if (error || !sub || !category) return { ok: false, error: "That subcategory is no longer available." };
+      selectedSubcategory = { category: category.name, name: sub.name };
+    }
+    await classifyAndSave(sb, trimmed, user.id, hint, occurredOn, entityHints, selectedSubcategory);
     revalidatePath("/home");
     revalidatePath("/categories");
     revalidatePath("/entities");

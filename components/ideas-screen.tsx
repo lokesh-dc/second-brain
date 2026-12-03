@@ -106,7 +106,7 @@ export default function IdeasScreen({ entries, details, notes, revisitBefore, er
   const revisit = ideas.filter(needsRevisit).length;
 
   return (
-    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-4xl md:px-8 md:pb-16">
+    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-none 2xl:max-w-[1440px] md:px-8 md:pb-16">
       <header className="border-b border-line pb-6">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink-3">Capture · Explore · Build</p>
         <div className="mt-2 flex items-center justify-between gap-4">
@@ -123,7 +123,7 @@ export default function IdeasScreen({ entries, details, notes, revisitBefore, er
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Filter ideas by status">
           {(["all", ...IDEA_STATUSES] as const).map((value) => <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${filter === value ? "bg-ink text-white" : "border border-line bg-white text-ink-2"}`}>{value === "all" ? "Active" : value}</button>)}
         </div>
-        {visible.length === 0 ? <p className="py-12 text-center text-sm text-ink-3">No ideas match this view.</p> : <div className="mt-5 grid items-start gap-3 md:grid-cols-2">{visible.map((idea) => <IdeaCard key={idea.entry.id} idea={idea} />)}</div>}
+        {visible.length === 0 ? <p className="py-12 text-center text-sm text-ink-3">No ideas match this view.</p> : <div className="mt-5 grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">{visible.map((idea) => <IdeaCard key={idea.entry.id} idea={idea} />)}</div>}
       </>}
     </main>
   );

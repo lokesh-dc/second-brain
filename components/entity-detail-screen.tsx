@@ -89,7 +89,7 @@ export default function EntityDetailScreen({
       : "—";
 
   return (
-    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-4xl md:px-8 md:pb-16">
+    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-none 2xl:max-w-[1440px] md:px-8 md:pb-16">
       <Link
         href="/home"
         className="flex w-fit items-center gap-1 text-sm font-medium text-ink-3 transition-colors hover:text-ink"
@@ -190,7 +190,7 @@ export default function EntityDetailScreen({
                   {group.label}
                 </h3>
               </div>
-              <div className="mt-2 flex flex-col gap-2.5 md:grid md:grid-cols-2 md:gap-3">
+              <div className="mt-2 flex flex-col gap-2.5 md:grid md:grid-cols-2 md:gap-3 2xl:grid-cols-3">
                 {group.entries.map((entry, i) => (
                   <motion.div
                     key={entry.id}

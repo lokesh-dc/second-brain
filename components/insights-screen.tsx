@@ -129,7 +129,7 @@ export default function InsightsScreen() {
   const hasEntries = categories.length > 0;
 
   return (
-    <main className="mx-auto max-w-lg px-5 pb-32 pt-6 md:max-w-4xl md:px-8 md:pb-20 md:pt-8">
+    <main className="mx-auto max-w-lg px-5 pb-32 pt-6 md:max-w-none 2xl:max-w-[1440px] md:px-8 md:pb-20 md:pt-8">
       <header className="flex items-center justify-between pb-5">
         <h1 className="font-display text-[32px] leading-none tracking-tight">
           Insights
