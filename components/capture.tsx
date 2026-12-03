@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -14,8 +15,11 @@ import { ArrowUp, CalendarDays, Check, Loader2, Plus, Sparkles, X } from "lucide
 import { toast } from "sonner";
 import { ALL_CATEGORY_NAMES, getCategoryConfig } from "@/constants/categories";
 import { logEntry } from "@/actions/entries";
+import { getCaptureEntities } from "@/actions/entities";
 import { guessCategories } from "@/lib/capture-categories";
 import { appDateKey } from "@/lib/dates";
+import { suggestEntities } from "@/lib/entity-matching";
+import type { Entity } from "@/types";
 
 const CaptureContext = createContext<{ open: () => void }>({
   open: () => {},
@@ -32,7 +36,21 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const [override, setOverride] = useState<string[] | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [occurredOn, setOccurredOn] = useState("");
+  const [entities, setEntities] = useState<Pick<Entity, "id" | "name" | "type">[]>([]);
+  const [dismissedEntities, setDismissedEntities] = useState<string[]>([]);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getCaptureEntities().then((result) => { if (active) setEntities(result); }).catch(() => { if (active) setEntities([]); });
+    return () => { active = false; };
+  }, [open]);
+
+  const suggestions = useMemo(
+    () => suggestEntities(text, entities.filter((entity) => !dismissedEntities.includes(entity.id))),
+    [text, entities, dismissedEntities],
+  );
 
   // Lock body scroll while open
   useEffect(() => {
@@ -49,6 +67,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     setOverride(null);
     setPickerOpen(false);
     setOccurredOn("");
+    setDismissedEntities([]);
     onClose();
   }, [onClose]);
 
@@ -57,7 +76,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     if (!trimmed || saving) return;
     setSaving(true);
     try {
-      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined);
+      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined, suggestions.map((entity) => entity.id));
       if (!res.ok) {
         toast.error(res.error || "Couldn't log that. Try again.");
         return;
@@ -66,6 +85,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
       setOverride(null);
       setPickerOpen(false);
       setOccurredOn("");
+      setDismissedEntities([]);
       onClose();
       toast.success("Logged to your mind");
       router.refresh();
@@ -74,7 +94,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     } finally {
       setSaving(false);
     }
-  }, [text, saving, override, occurredOn, onClose, router]);
+  }, [text, saving, override, occurredOn, suggestions, onClose, router]);
 
   // Esc to close, Cmd/Ctrl+Enter to save
   useEffect(() => {
@@ -151,26 +171,6 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 <X size={18} />
               </button>
             </div>
-
-            <textarea
-              ref={areaRef}
-              autoFocus
-              value={text}
-              rows={3}
-              onChange={(e) => {
-                setText(e.target.value);
-                autogrow();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder="What's on your mind?"
-              aria-label="What's on your mind?"
-              className="mt-3 max-h-[220px] min-h-[110px] w-full resize-none bg-transparent font-display text-[22px] leading-snug text-ink outline-none placeholder:text-ink-3"
-            />
 
             {text.trim().length > 0 && (
               <div className="mt-3">
@@ -264,6 +264,42 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     </div>
                   </motion.div>
                 )}
+              </div>
+            )}
+
+            <textarea
+              ref={areaRef}
+              autoFocus
+              value={text}
+              rows={3}
+              onChange={(e) => {
+                setText(e.target.value);
+                autogrow();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              placeholder="What's on your mind?"
+              aria-label="What's on your mind?"
+              className="mt-3 max-h-[220px] min-h-[110px] w-full resize-none bg-transparent font-display text-[22px] leading-snug text-ink outline-none placeholder:text-ink-3"
+            />
+
+            {suggestions.length > 0 && (
+              <div className="mt-1" aria-live="polite">
+                <p className="text-xs font-medium text-ink-3">Similar things you&apos;ve logged</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {suggestions.map((entity) => (
+                    <span key={entity.id} className="flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-2">
+                      <span className="capitalize">{entity.name}</span>
+                      <button type="button" onClick={() => setDismissedEntities((prev) => [...prev, entity.id])} aria-label={`Dismiss ${entity.name} suggestion`} className="rounded-full text-ink-3 hover:text-ink">
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 
