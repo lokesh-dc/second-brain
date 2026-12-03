@@ -1,6 +1,7 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 import { parseQuery, rewriteFollowUpForSearch } from "@/lib/ai/query-parser";
 import { getEntriesByIds } from "@/lib/ai/hybrid-search";
 import { generateRetrievalAnswer } from "@/lib/ai/retrieval";
@@ -13,10 +14,7 @@ export async function askMind(
   const trimmed = question.trim();
   if (!trimmed) return null;
 
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
 
   if (!user) return null;
 
@@ -48,10 +46,7 @@ export async function askMind(
  * simply absent from the result.
  */
 export async function fetchEntriesByIds(ids: string[]): Promise<Entry[]> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
   return getEntriesByIds(sb, user.id, ids);
 }

@@ -1,6 +1,7 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 
 export type RetrievalStatsRow = {
   category: string;
@@ -20,10 +21,7 @@ export type RetrievalStatsRow = {
 export async function getRetrievalStats(
   days = 30,
 ): Promise<RetrievalStatsRow[]> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
 
   const cutoff = new Date(

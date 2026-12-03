@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
 import { ENTRY_SELECT, normalizeEntries, type RawEntry } from "@/lib/entries";
 import type { IdeaDetails, IdeaNote } from "@/constants/ideas";
 import IdeasScreen from "@/components/ideas-screen";
@@ -11,8 +11,7 @@ function getRevisitBefore() {
 
 export default async function IdeasPage() {
   const revisitBefore = getRevisitBefore();
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return null;
 
   const { data: categories, error: categoryError } = await sb.from("categories")

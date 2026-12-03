@@ -1,12 +1,12 @@
 "use server";
 
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import type { Subcategory } from "@/types";
 
 export async function getCategoryOptions(): Promise<{ categories: { id: string; name: string }[]; subcategories: Subcategory[] }> {
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return { categories: [], subcategories: [] };
   const [categories, subcategories] = await Promise.all([
     sb.from("categories").select("id,name").eq("user_id", user.id).order("name"),
@@ -19,8 +19,7 @@ export async function getCategoryOptions(): Promise<{ categories: { id: string; 
 export async function createCategory(name: string, parentId?: string): Promise<{ ok: boolean; error?: string }> {
   const clean = name.trim().replace(/\s+/g, " ");
   if (!clean || clean.length > 80) return { ok: false, error: "Enter a name up to 80 characters." };
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return { ok: false, error: "Please sign in first." };
   if (parentId) {
     const { data: parent } = await sb.from("categories").select("id").eq("id", parentId).eq("user_id", user.id).maybeSingle();

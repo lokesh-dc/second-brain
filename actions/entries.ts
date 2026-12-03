@@ -1,5 +1,7 @@
 "use server";
 
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -13,10 +15,7 @@ export async function loadMoreEntries(
 ): Promise<{ ok: boolean; entries?: Entry[]; error?: string }> {
   if (!before) return { ok: false, error: "Missing cursor" };
 
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { user } = await getRequestContext();
 
   if (!user) {
     return { ok: false, error: "You must be logged in to load drops." };
@@ -44,10 +43,7 @@ export async function logEntry(
     return { ok: false, error: "Choose a valid date that isn't in the future." };
   }
 
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
 
   if (!user) {
     return { ok: false, error: "You must be logged in to save entries." };
@@ -96,10 +92,7 @@ export async function updateEntry(
   if (!id) return { ok: false, error: "Missing entry id" };
   if (!data.raw_text.trim()) return { ok: false, error: "Empty text" };
 
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
 
   if (!user) {
     return { ok: false, error: "You must be logged in to edit entries." };
@@ -142,10 +135,7 @@ export async function deleteEntry(
 ): Promise<{ ok: boolean; error?: string }> {
   if (!id) return { ok: false, error: "Missing entry id" };
 
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
 
   if (!user) {
     return { ok: false, error: "You must be logged in to delete entries." };

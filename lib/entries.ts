@@ -1,5 +1,4 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import { Entry } from "@/types";
 import { getRequestContext } from "@/lib/supabase/request-context";
@@ -51,10 +50,7 @@ export async function loadEntriesBefore(
   before: string,
   limit = ENTRIES_PAGE_SIZE,
 ): Promise<Entry[]> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
 
   const { data, error } = await sb
