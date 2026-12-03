@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
 import { Digest } from "@/types";
 import { appDateRange, formatAppDate } from "@/lib/dates";
 
@@ -37,10 +37,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
     briefing: null,
   };
 
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return fallback;
 
   const now = new Date();
@@ -55,7 +52,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
     Math.min(rollingCutoff.getTime(), monthStart.getTime()),
   ).toISOString();
 
-  const [{ data: rows, error }, { data: cachedDigest }] = await Promise.all([
+  const [{ data: rows, error }, { data: cachedDigest }, { count: totalDrops }] = await Promise.all([
     sb
       .from("entries")
       .select("timestamp, occurred_at, created_at, amount, currency, category:categories(name)")
@@ -69,6 +66,7 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
       .eq("user_id", user.id)
       .eq("period", "today")
       .maybeSingle(),
+    sb.from("entries").select("id", { count: "exact", head: true }).eq("user_id", user.id),
   ]);
 
   if (error || !rows) {
@@ -120,11 +118,6 @@ export async function getHomeWidgets(): Promise<HomeWidgets> {
   }
 
   // Total drops for the masthead (cheap exact count, no row data).
-  const { count: totalDrops } = await sb
-    .from("entries")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
-
   let briefing: HomeWidgets["briefing"] = null;
   if (cachedDigest) {
     const generatedAt = new Date(cachedDigest.generated_at).getTime();

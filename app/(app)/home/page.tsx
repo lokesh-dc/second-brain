@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
 import { loadEntries } from "@/lib/entries";
 import { getHomeWidgets } from "@/actions/home";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
@@ -8,27 +8,23 @@ import { formatAppDate } from "@/lib/dates";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
 
   let firstName = "there";
-  if (user) {
-    const { data: profile } = await sb
+  const profilePromise = user
+    ? sb
       .from("user_profiles")
       .select("full_name")
       .eq("id", user.id)
-      .single();
-    if (profile?.full_name) {
-      firstName = profile.full_name.split(" ")[0];
-    }
-  }
+      .single()
+    : Promise.resolve({ data: null });
 
-  const [entries, widgets] = await Promise.all([
+  const [entries, widgets, { data: profile }] = await Promise.all([
     loadEntries(ENTRIES_PAGE_SIZE),
     getHomeWidgets(),
+    profilePromise,
   ]);
+  if (profile?.full_name) firstName = profile.full_name.split(" ")[0];
   const dateLabel = formatAppDate(new Date(), {
     weekday: "long",
     day: "numeric",

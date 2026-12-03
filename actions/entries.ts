@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadEntriesBefore } from "@/lib/entries";
 import { applyEntryEdit, enrichEntryEdit, classifyAndSave } from "@/lib/ai/classifier";
 import { EntryEditData, Entry } from "@/types";
+import { appDateKey, isValidDateKey } from "@/lib/dates";
 
 export async function loadMoreEntries(
   before: string,
@@ -33,9 +34,14 @@ export async function loadMoreEntries(
 export async function logEntry(
   text: string,
   hintCategories?: string[],
+  occurredOn?: string,
+  suggestedEntityIds?: string[],
 ): Promise<{ ok: boolean; error?: string }> {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, error: "Empty input" };
+  if (occurredOn !== undefined && (typeof occurredOn !== "string" || !isValidDateKey(occurredOn) || occurredOn > appDateKey())) {
+    return { ok: false, error: "Choose a valid date that isn't in the future." };
+  }
 
   const sb = await createClient();
   const {
@@ -51,7 +57,18 @@ export async function logEntry(
       .map((c) => c.trim())
       .filter(Boolean)
       .slice(0, 3);
-    await classifyAndSave(sb, trimmed, user.id, hint);
+    const ids = Array.isArray(suggestedEntityIds)
+      ? [...new Set(suggestedEntityIds.filter((id): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))].slice(0, 4)
+      : [];
+    let entityHints: { name: string; type: string }[] = [];
+    if (ids.length) {
+      const { data, error } = await sb.from("entities").select("name, type").eq("user_id", user.id).in("id", ids);
+      if (error) console.error("[logEntry] entity suggestions lookup failed:", error);
+      else entityHints = (data ?? []).filter((entity): entity is { name: string; type: string } =>
+        typeof entity.name === "string" && entity.name.length > 0 && entity.name.length <= 120 && typeof entity.type === "string" && entity.type.length > 0 && entity.type.length <= 40,
+      );
+    }
+    await classifyAndSave(sb, trimmed, user.id, hint, occurredOn, entityHints);
     revalidatePath("/home");
     revalidatePath("/categories");
     revalidatePath("/entities");

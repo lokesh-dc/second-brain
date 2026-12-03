@@ -4,6 +4,22 @@ import { createClient } from "@/lib/supabase/server";
 import { ENTRY_SELECT, normalizeEntries, type RawEntry } from "@/lib/entries";
 import type { Entity, Entry } from "@/types";
 
+export async function getCaptureEntities(): Promise<Pick<Entity, "id" | "name" | "type">[]> {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return [];
+  const { data, error } = await sb.from("entities")
+    .select("id, name, type")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (error) {
+    console.error("[entities] capture suggestions failed:", error);
+    return [];
+  }
+  return data ?? [];
+}
+
 export type EntityStats = {
   dropCount: number;
   spendTotal: number;
