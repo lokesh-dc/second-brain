@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import ProfileAvatar from "./profile-avatar";
+import ProfileMenu from "./profile-menu";
 import type { AccountProfile } from "@/lib/supabase/profile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { Loader2, LogOut, Plus, Search } from "lucide-react";
+import { ArrowUpRight, Loader2, Plus, Search, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import EntryCard from "./entry-card";
 import EntrySheet from "./entry-sheet";
@@ -14,7 +14,7 @@ import HomeWidgets from "./home-widgets";
 import { useCapture } from "./capture";
 import type { HomeWidgets as HomeWidgetsData } from "@/actions/home";
 import { updateEntry, deleteEntry, loadMoreEntries } from "@/actions/entries";
-import { signOut } from "@/actions/profile";
+import { formatCategoryName } from "@/constants/categories";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import { Entry, EntryEditData } from "@/types";
 import { appDateKey, formatAppDate, shiftDateKey } from "@/lib/dates";
@@ -44,13 +44,6 @@ export function dayLabel(key: string) {
   });
 }
 
-const EXAMPLE_DROPS = [
-  { text: "spent ₹240 at Third Wave Coffee", dot: "#22c55e", rotate: "-rotate-2" },
-  { text: "idea: weekend trip to Coorg", dot: "#a855f7", rotate: "rotate-1" },
-  { text: "today was productive — shipped a feature", dot: "#0f766e", rotate: "rotate-1" },
-  { text: "finished reading Atomic Habits", dot: "#f59e0b", rotate: "-rotate-1" },
-];
-
 export default function EntriesFeed({
   firstName,
   profile,
@@ -58,6 +51,8 @@ export default function EntriesFeed({
   initialEntries,
   widgets,
 }: EntriesFeedProps) {
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [olderEntries, setOlderEntries] = useState<Entry[]>([]);
@@ -149,9 +144,16 @@ export default function EntriesFeed({
     router.refresh();
   };
 
+  const categories = useMemo(() => [...new Set(allEntries.map((entry) => formatCategoryName(entry.category?.name)))].sort(), [allEntries]);
+  const visibleEntries = useMemo(() => allEntries.filter((entry) => {
+    if (categoryFilter && formatCategoryName(entry.category?.name) !== categoryFilter) return false;
+    const term = query.trim().toLowerCase();
+    return !term || [entry.raw_text, entry.summary ?? "", ...(entry.tags ?? []), ...(entry.entities ?? []).map((entity) => entity.name)].some((value) => value.toLowerCase().includes(term));
+  }), [allEntries, query, categoryFilter]);
+
   const groups = useMemo(() => {
     const byDay = new Map<string, Entry[]>();
-    for (const entry of allEntries) {
+    for (const entry of visibleEntries) {
       const key = dayKey(entry.occurred_at);
       const bucket = byDay.get(key);
       if (bucket) bucket.push(entry);
@@ -175,7 +177,7 @@ export default function EntriesFeed({
         count: 0,
       },
     ).groups;
-  }, [allEntries]);
+  }, [visibleEntries]);
 
   const openEntry = (entry: Entry) => {
     setSelectedEntry(entry);
@@ -205,7 +207,7 @@ export default function EntriesFeed({
             <span className="text-brand">.</span>
           </h1>
           <div className="flex shrink-0 items-center gap-3">
-            <Link href="/profile" aria-label="Open your profile" className="md:hidden"><ProfileAvatar profile={profile} /></Link>
+            <ProfileMenu profile={profile} compact />
             {((widgets?.totalDrops ?? allEntries.length) > 0) && (
               <p className="text-xs font-medium tabular-nums text-ink-3">
                 {(widgets?.totalDrops ?? allEntries.length)}{" "}
@@ -218,29 +220,17 @@ export default function EntriesFeed({
             >
               <Search size={14} /> Ask your mind
             </Link>
-            <button
-              type="button"
-              onClick={async () => {
-                await signOut();
-                router.push("/login");
-                router.refresh();
-              }}
-              aria-label="Sign out"
-              title="Sign out"
-              className="grid h-8 w-8 place-items-center rounded-full border border-line bg-white text-ink-3 transition-colors hover:text-ink md:hidden"
-            >
-              <LogOut size={14} />
-            </button>
+
           </div>
         </div>
-        <div className="mt-6 h-px bg-line" />
+        <p className="mt-3 text-sm text-ink-2">A little space for whatever’s on your mind.</p>
       </header>
 
-      {widgets && (
-        <div className="xl:hidden">
-          <HomeWidgets widgets={widgets} />
-        </div>
-      )}
+      <section aria-label="Capture a thought" className="relative mt-6 overflow-hidden rounded-[28px] border border-brand/20 bg-white p-5 sm:p-7" style={{ backgroundImage: "radial-gradient(ellipse at top right, #e9e5fa, transparent 65%)" }}>
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-brand"><Sparkles size={13} /> Make a little room</p>
+        <button onClick={openCapture} className="mt-3 flex w-full items-center justify-between gap-5 rounded-2xl py-4 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"><span className="font-display text-[29px] leading-tight text-ink sm:text-[36px]">What’s on your mind<span className="text-brand">?</span></span><span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ink text-white"><Plus size={23} /></span></button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand/10 pt-4"><p className="text-xs leading-relaxed text-ink-2">Write naturally. Mindrop will help organize it.</p><span className="hidden text-[11px] text-ink-3 md:inline">Press <kbd className="rounded border border-line bg-white px-1.5 py-0.5">N</kbd> to drop a thought</span></div>
+      </section>
 
       {allEntries.length === 0 ? (
         /* Empty state */
@@ -249,8 +239,7 @@ export default function EntriesFeed({
             your mind is <em className="italic text-brand">quiet</em> right now.
           </h2>
           <p className="mt-3 max-w-[30ch] text-sm leading-relaxed text-pretty text-ink-2">
-            Type anything below — an expense, an idea, a book you finished.
-            It lands here.
+            Your thoughts don’t need a perfect format. Save your first one and it will appear here.
           </p>
 
           <button
@@ -263,38 +252,19 @@ export default function EntriesFeed({
             tip: press N anywhere to capture
           </p>
 
-          <div aria-hidden="true" className="mt-14 flex w-full flex-col items-center gap-4">
-            {EXAMPLE_DROPS.map((drop) => (
-              <div
-                key={drop.text}
-                className={`flex w-fit max-w-full items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 shadow-[0_10px_24px_-18px_rgba(26,26,26,0.35)] ${drop.rotate}`}
-              >
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: drop.dot }}
-                />
-                <span className="truncate text-[13px] font-medium text-ink-2">
-                  {drop.text}
-                </span>
-              </div>
-            ))}
-          </div>
+
         </div>
       ) : (
-        <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start xl:gap-8">
+        <div className="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:gap-7">
           <div className="min-w-0">
-            <div className="mt-8 flex items-baseline justify-between xl:mt-6">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-3">
-                Recent drops
-              </h2>
-              <span className="text-xs font-medium tabular-nums text-ink-3">
-                newest first
-              </span>
-            </div>
+            <div className="flex items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-ink-3">Room to look back</p><h2 className="mt-1 font-display text-[26px] text-ink">Your recent drops<span className="text-brand">.</span></h2></div><Link href="/search" className="flex items-center gap-1 text-xs font-semibold text-brand">Search all <ArrowUpRight size={13} /></Link></div>
+            <div className="relative mt-4"><Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-3" /><input aria-label="Filter loaded drops" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find something in these drops" className="w-full rounded-2xl border border-line bg-white py-3 pl-10 pr-10 text-sm outline-none focus:border-brand" />{query && <button onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-3"><X size={16} /></button>}</div>
+            {categories.length > 1 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter drops by category"><button aria-pressed={!categoryFilter} onClick={() => setCategoryFilter("")} className={`rounded-full px-3 py-1.5 text-xs font-medium ${!categoryFilter ? "bg-ink text-white" : "border border-line bg-white text-ink-2"}`}>All</button>{categories.map((category) => <button key={category} aria-pressed={categoryFilter === category} onClick={() => setCategoryFilter(categoryFilter === category ? "" : category)} className={`rounded-full px-3 py-1.5 text-xs font-medium ${categoryFilter === category ? "bg-ink text-white" : "border border-line bg-white text-ink-2"}`}>{category}</button>)}</div>}
+            {visibleEntries.length === 0 && <div className="mt-5 rounded-2xl border border-dashed border-line p-8 text-center"><p className="text-sm text-ink-2">No matches in the drops loaded here.</p><button onClick={() => { setQuery(""); setCategoryFilter(""); }} className="mt-3 text-xs font-semibold text-brand">Clear filters</button></div>}
             {groups.map((group) => (
               <section key={group.key} className="pt-5">
                 {/* Sticky day header */}
-                <div className="sticky top-0 z-10 -mx-5 bg-paper/85 px-5 py-2.5 backdrop-blur-sm md:-mx-8 md:px-8">
+                <div className="py-2.5">
                   <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-3">
                     {group.label}
                   </h3>
@@ -330,15 +300,8 @@ export default function EntriesFeed({
             )}
           </div>
 
-          {/* ── Desktop insights rail ── */}
-          {widgets && (
-            <aside className="mt-6 sticky top-6 hidden min-w-0 xl:block">
-              <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-ink-3">
-                At a glance
-              </p>
-              <HomeWidgets widgets={widgets} layout="rail" />
-            </aside>
-          )}
+          {widgets && <aside className="min-w-0 xl:sticky xl:top-6"><HomeWidgets widgets={widgets} /></aside>}
+
         </div>
       )}
 

@@ -6,16 +6,13 @@ import {
   House,
   LayoutGrid,
   Lightbulb,
-  LogOut,
   Plus,
   Search,
   Sparkles,
   Tags,
 } from "lucide-react";
-import Link from "next/link";
-import ProfileAvatar from "./profile-avatar";
+import ProfileMenu from "./profile-menu";
 import type { AccountProfile } from "@/lib/supabase/profile";
-import { signOut } from "@/actions/profile";
 import { useCapture } from "./capture";
 
 const tabs = [
@@ -80,9 +77,9 @@ export default function DesktopSidebar({ profile }: { profile: AccountProfile })
         })}
       </nav>
 
-      {/* New drop + Sign out */}
+      {/* Capture and account options */}
       <div className="space-y-2 px-3 pb-5">
-        <Link href="/profile" aria-label="Open your profile" className="mb-3 flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-paper"><ProfileAvatar profile={profile} /><span className="min-w-0"><span className="block truncate text-sm font-semibold">{profile.name}</span><span className="block truncate text-[11px] text-ink-3">{profile.email || "Your account"}</span></span></Link>
+        <ProfileMenu profile={profile} />
         <button
           onClick={openCapture}
           className="group flex h-11 w-full items-center gap-2.5 rounded-xl bg-ink px-3 text-white transition-transform hover:scale-[1.01] active:scale-[0.99]"
@@ -95,17 +92,7 @@ export default function DesktopSidebar({ profile }: { profile: AccountProfile })
             N
           </kbd>
         </button>
-        <button
-          onClick={async () => {
-            await signOut();
-            router.push("/login");
-            router.refresh();
-          }}
-          className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink-3 transition-colors hover:bg-paper hover:text-ink"
-        >
-          <LogOut size={18} />
-          <span>Sign out</span>
-        </button>
+
       </div>
     </aside>
   );
