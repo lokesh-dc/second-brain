@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import { Entry } from "@/types";
+import { getRequestContext } from "@/lib/supabase/request-context";
 
 export const ENTRY_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, occurred_at, tags,
   category:categories(id, name, icon, is_default),
@@ -27,10 +28,7 @@ export function normalizeEntries(data: RawEntry[]): Entry[] {
 }
 
 export async function loadEntries(limit = 200): Promise<Entry[]> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
 
   const { data, error } = await sb

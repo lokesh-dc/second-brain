@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadEntriesBefore } from "@/lib/entries";
 import { applyEntryEdit, enrichEntryEdit, classifyAndSave } from "@/lib/ai/classifier";
 import { EntryEditData, Entry } from "@/types";
+import { appDateKey, isValidDateKey } from "@/lib/dates";
 
 export async function loadMoreEntries(
   before: string,
@@ -33,9 +34,13 @@ export async function loadMoreEntries(
 export async function logEntry(
   text: string,
   hintCategories?: string[],
+  occurredOn?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, error: "Empty input" };
+  if (occurredOn !== undefined && (typeof occurredOn !== "string" || !isValidDateKey(occurredOn) || occurredOn > appDateKey())) {
+    return { ok: false, error: "Choose a valid date that isn't in the future." };
+  }
 
   const sb = await createClient();
   const {
@@ -51,7 +56,7 @@ export async function logEntry(
       .map((c) => c.trim())
       .filter(Boolean)
       .slice(0, 3);
-    await classifyAndSave(sb, trimmed, user.id, hint);
+    await classifyAndSave(sb, trimmed, user.id, hint, occurredOn);
     revalidatePath("/home");
     revalidatePath("/categories");
     revalidatePath("/entities");

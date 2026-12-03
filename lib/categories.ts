@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
 import { Category } from "@/types";
 
 export type CategoryWithCount = Category & { entryCount: number };
@@ -10,10 +10,7 @@ export type CategoryWithCount = Category & { entryCount: number };
  * history, not just the recent-entries window used for display.
  */
 export async function loadCategoriesWithCounts(): Promise<CategoryWithCount[]> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
 
   const [{ data: cats }, { data: ids }] = await Promise.all([

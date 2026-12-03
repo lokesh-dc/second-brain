@@ -384,9 +384,14 @@ export async function classifyAndSave(
   rawText: string,
   userId: string,
   hint?: string[],
+  occurredOn?: string,
 ): Promise<void> {
   const items = await classifyItems(rawText, hint);
-  await Promise.all(items.map((item) => saveSingleItem(sb, item, rawText, userId)));
+  await Promise.all(items.map((item) => saveSingleItem(sb, occurredOn ? {
+    ...item,
+    occurred_on: occurredOn,
+    embedding_doc: `${item.embedding_doc}\nEvent date: ${occurredOn}`,
+  } : item, rawText, userId)));
 }
 
 function buildEmbeddingDoc(data: EntryEditData): string {

@@ -10,24 +10,18 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ArrowUp, CalendarDays, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { ALL_CATEGORY_NAMES, getCategoryConfig } from "@/constants/categories";
 import { logEntry } from "@/actions/entries";
 import { guessCategories } from "@/lib/capture-categories";
+import { appDateKey } from "@/lib/dates";
 
 const CaptureContext = createContext<{ open: () => void }>({
   open: () => {},
 });
 
 export const useCapture = () => useContext(CaptureContext);
-
-const EXAMPLES = [
-  "spent ₹240 at Third Wave with Sara",
-  "idea: weekend trip to Coorg in December",
-  "today was productive — shipped a feature and felt good",
-  "finished reading Atomic Habits",
-];
 
 function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
@@ -37,6 +31,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   // not a constraint — the AI still splits distinct facts into separate items.
   const [override, setOverride] = useState<string[] | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [occurredOn, setOccurredOn] = useState("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
 
   // Lock body scroll while open
@@ -53,6 +48,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     setText("");
     setOverride(null);
     setPickerOpen(false);
+    setOccurredOn("");
     onClose();
   }, [onClose]);
 
@@ -61,7 +57,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     if (!trimmed || saving) return;
     setSaving(true);
     try {
-      const res = await logEntry(trimmed, override ?? undefined);
+      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined);
       if (!res.ok) {
         toast.error(res.error || "Couldn't log that. Try again.");
         return;
@@ -69,6 +65,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
       setText("");
       setOverride(null);
       setPickerOpen(false);
+      setOccurredOn("");
       onClose();
       toast.success("Logged to your mind");
       router.refresh();
@@ -77,7 +74,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     } finally {
       setSaving(false);
     }
-  }, [text, saving, override, onClose, router]);
+  }, [text, saving, override, occurredOn, onClose, router]);
 
   // Esc to close, Cmd/Ctrl+Enter to save
   useEffect(() => {
@@ -171,6 +168,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 }
               }}
               placeholder="What's on your mind?"
+              aria-label="What's on your mind?"
               className="mt-3 max-h-[220px] min-h-[110px] w-full resize-none bg-transparent font-display text-[22px] leading-snug text-ink outline-none placeholder:text-ink-3"
             />
 
@@ -275,21 +273,6 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                   <Sparkles size={14} className="text-brand" />
                   AI sorts it into categories, amounts &amp; tags — you just type.
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {EXAMPLES.map((ex) => (
-                    <button
-                      key={ex}
-                      onClick={() => {
-                        setText(ex);
-                        requestAnimationFrame(autogrow);
-                        areaRef.current?.focus();
-                      }}
-                      className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
-                    >
-                      {ex}
-                    </button>
-                  ))}
-                </div>
               </div>
             ) : (
               <p className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-ink-3">
@@ -298,7 +281,14 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
               </p>
             )}
 
-            <div className="mt-5 flex items-center justify-between gap-3 border-t border-hairline pt-4">
+            <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+              <CalendarDays size={16} className="text-brand" aria-hidden="true" />
+              <label htmlFor="drop-date" className="text-sm font-semibold text-ink-2">When did this happen?</label>
+              <input id="drop-date" type="date" value={occurredOn} max={appDateKey()} onChange={(e) => setOccurredOn(e.target.value)} className="rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink" />
+              {occurredOn && <button type="button" onClick={() => setOccurredOn("")} className="text-xs font-semibold text-brand hover:underline">Clear</button>}
+              <p className="w-full text-xs text-ink-3">Optional · Pick a date for an older drop. Otherwise, Mindrop uses the date in your text or today.</p>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
               <span className="hidden text-xs font-medium text-ink-3 sm:block">
                 ⌘↵ to save · esc to close
               </span>
