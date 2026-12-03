@@ -1,3 +1,4 @@
+import { getVerifiedIdentity } from "@/lib/supabase/identity";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Digest, DigestPeriod, DigestRawData, Entry } from "@/types";
@@ -129,9 +130,7 @@ export async function getDigest(
   period: DigestPeriod,
   forceRegenerate = false,
 ): Promise<Digest> {
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const user = await getVerifiedIdentity(sb);
   if (!user) throw new Error("Not authenticated");
 
   // 1. Check Supabase cache. A cached digest is fresh only if ALL hold:

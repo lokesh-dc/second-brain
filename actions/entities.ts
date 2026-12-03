@@ -1,12 +1,12 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 import { ENTRY_SELECT, normalizeEntries, type RawEntry } from "@/lib/entries";
 import type { Entity, Entry } from "@/types";
 
 export async function getCaptureEntities(): Promise<Pick<Entity, "id" | "name" | "type">[]> {
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
   const { data, error } = await sb.from("entities")
     .select("id, name, type")
@@ -41,10 +41,7 @@ export type EntityWithMeta = Entity & {
  * index. One nested query, aggregation in JS.
  */
 export async function getEntities(): Promise<EntityWithMeta[]> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return [];
 
   const { data, error } = await sb
@@ -107,10 +104,7 @@ export async function getEntityDetails(
   | { ok: true; entity: Entity; entries: Entry[]; stats: EntityStats }
   | { ok: false; error: string }
 > {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return { ok: false, error: "Not signed in" };
 
   const { data: entity, error: entityError } = await sb
@@ -192,10 +186,7 @@ export async function getEntityDetails(
 export async function getEntityIdByName(
   name: string,
 ): Promise<{ ok: boolean; id?: string }> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return { ok: false };
 
   const clean = name.trim();

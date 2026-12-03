@@ -1,5 +1,7 @@
 "use server";
 
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 import { createClient } from "@/lib/supabase/server";
 
 export interface SetupInput {
@@ -14,10 +16,7 @@ export interface SetupInput {
 export async function completeSetup(
   input: SetupInput,
 ): Promise<{ ok: boolean; error?: string }> {
-  const sb = await createClient();
-  const {
-    data: { user },
-  } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
 
   if (!user) return { ok: false, error: "Not signed in" };
 

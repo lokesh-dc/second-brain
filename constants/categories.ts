@@ -7,6 +7,7 @@ import {
   Lightbulb,
   NotebookPen,
   Plane,
+  PiggyBank,
   ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +23,7 @@ export const CATEGORY_CONFIG: Record<
   string,
   { icon: LucideIcon; color: string; accent: string }
 > = {
+  savings: { icon: PiggyBank, color: "#14b8a6", accent: "#0d9488" },
   expense: { icon: Banknote, color: "#f87171", accent: "#22c55e" },
   reading: { icon: BookOpen, color: "#60a5fa", accent: "#f59e0b" },
   travel: { icon: Plane, color: "#34d399", accent: "#3b82f6" },
@@ -35,6 +37,7 @@ export const CATEGORY_CONFIG: Record<
 
 export const getCategoryConfig = (name: string = "") => {
   const normalized = name.toLowerCase();
+  if (normalized.includes("saving")) return CATEGORY_CONFIG.savings;
   if (normalized.includes("expense")) return CATEGORY_CONFIG.expense;
   if (normalized.includes("read")) return CATEGORY_CONFIG.reading;
   if (normalized.includes("travel")) return CATEGORY_CONFIG.travel;
@@ -65,6 +68,7 @@ export const DEFAULT_CATEGORIES: CategoryDef[] = [
 /** Full set of classifications the AI knows — used for the edit dropdown. */
 export const ALL_CATEGORY_NAMES = [
   "Expenses",
+  "Savings",
   "Reading",
   "Travel",
   "Ideas",

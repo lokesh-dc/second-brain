@@ -1,3 +1,5 @@
+export type Subcategory = { id: string; user_id: string; category_id: string; name: string };
+
 export type Category = {
   id: string;
   user_id: string;
@@ -20,6 +22,8 @@ export type Entry = {
   user_id: string;
   raw_text: string;
   category_id?: string;
+  subcategory_id?: string | null;
+  subcategory?: Subcategory | null;
   summary?: string;
   amount?: number;
   currency?: string;
@@ -77,6 +81,7 @@ export type EntityInput = {
 };
 
 export type EntryEditData = {
+  subcategory_id?: string | null;
   raw_text: string;
   category: string;
   summary: string;
@@ -87,8 +92,10 @@ export type EntryEditData = {
 };
 
 export type ClassifierItem = {
+  subcategory?: string | null;
   category:
     | "expense"
+    | "savings"
     | "reading"
     | "idea"
     | "travel"

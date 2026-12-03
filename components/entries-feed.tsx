@@ -189,7 +189,7 @@ export default function EntriesFeed({
   });
 
   return (
-    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-4xl md:px-8 md:pb-16 xl:max-w-6xl">
+    <main className="mx-auto max-w-lg px-5 pb-48 pt-8 md:max-w-none 2xl:max-w-[1440px] md:px-8 md:pb-16">
       {/* Masthead */}
       <header>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-3">

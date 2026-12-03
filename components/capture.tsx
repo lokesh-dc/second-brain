@@ -15,11 +15,12 @@ import { ArrowUp, CalendarDays, Check, Loader2, Plus, Sparkles, X } from "lucide
 import { toast } from "sonner";
 import { ALL_CATEGORY_NAMES, getCategoryConfig } from "@/constants/categories";
 import { logEntry } from "@/actions/entries";
+import { getCategoryOptions } from "@/actions/categories";
 import { getCaptureEntities } from "@/actions/entities";
 import { guessCategories } from "@/lib/capture-categories";
 import { appDateKey } from "@/lib/dates";
 import { suggestEntities } from "@/lib/entity-matching";
-import type { Entity } from "@/types";
+import type { Entity, Subcategory } from "@/types";
 
 const CaptureContext = createContext<{ open: () => void }>({
   open: () => {},
@@ -36,6 +37,10 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const [override, setOverride] = useState<string[] | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [occurredOn, setOccurredOn] = useState("");
+  const [categoryOptions, setCategoryOptions] = useState<{ id: string; name: string }[]>([]);
+  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
+  const [selectedSubcategory, setSelectedSubcategory] = useState("");
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [entities, setEntities] = useState<Pick<Entity, "id" | "name" | "type">[]>([]);
   const [dismissedEntities, setDismissedEntities] = useState<string[]>([]);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -43,6 +48,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   useEffect(() => {
     if (!open) return;
     let active = true;
+    getCategoryOptions().then((result) => { if (active) { setCustomCategories(result.categories.map((category) => category.name)); setCategoryOptions(result.categories); setSubcategories(result.subcategories); } }).catch(() => { if (active) setCustomCategories([]); });
     getCaptureEntities().then((result) => { if (active) setEntities(result); }).catch(() => { if (active) setEntities([]); });
     return () => { active = false; };
   }, [open]);
@@ -68,6 +74,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     setPickerOpen(false);
     setOccurredOn("");
     setDismissedEntities([]);
+    setSelectedSubcategory("");
     onClose();
   }, [onClose]);
 
@@ -76,7 +83,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     if (!trimmed || saving) return;
     setSaving(true);
     try {
-      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined, suggestions.map((entity) => entity.id));
+      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined, suggestions.map((entity) => entity.id), selectedSubcategory || undefined);
       if (!res.ok) {
         toast.error(res.error || "Couldn't log that. Try again.");
         return;
@@ -86,6 +93,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
       setPickerOpen(false);
       setOccurredOn("");
       setDismissedEntities([]);
+      setSelectedSubcategory("");
       onClose();
       toast.success("Logged to your mind");
       router.refresh();
@@ -94,7 +102,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     } finally {
       setSaving(false);
     }
-  }, [text, saving, override, occurredOn, suggestions, onClose, router]);
+  }, [text, saving, override, occurredOn, suggestions, selectedSubcategory, onClose, router]);
 
   // Esc to close, Cmd/Ctrl+Enter to save
   useEffect(() => {
@@ -118,6 +126,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   };
 
   const toggleOverride = (name: string) => {
+    setSelectedSubcategory("");
     setOverride((prev) => {
       const base = prev ?? guessCategories(text);
       if (base.includes(name)) {
@@ -211,7 +220,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                     className="mt-3"
                   >
                     <div className="grid grid-cols-4 gap-2">
-                      {ALL_CATEGORY_NAMES.map((name) => {
+                      {[...new Map([...ALL_CATEGORY_NAMES, ...customCategories].map((name) => [name.toLowerCase(), name])).values()].map((name) => {
                         const c = getCategoryConfig(name);
                         const CatIcon = c.icon;
                         const selected = (override ?? guessed).includes(name);
@@ -249,13 +258,18 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                         );
                       })}
                     </div>
+                    {shown.length === 1 && (() => {
+                      const category = categoryOptions.find((item) => item.name.toLowerCase() === shown[0].toLowerCase());
+                      const choices = subcategories.filter((item) => item.category_id === category?.id);
+                      return choices.length ? <label className="mt-3 block text-xs font-medium text-ink-3">Subcategory<select aria-label="Choose subcategory" value={selectedSubcategory} onChange={(event) => setSelectedSubcategory(event.target.value)} className="mt-1 block w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink"><option value="">Let AI decide</option>{choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : null;
+                    })()}
                     <div className="mt-2 flex items-center justify-between">
                       <p className="text-xs text-ink-3">
                         A hint for the AI — it still splits trips from fares.
                       </p>
                       {override && (
                         <button
-                          onClick={() => setOverride(null)}
+                          onClick={() => { setOverride(null); setSelectedSubcategory(""); }}
                           className="shrink-0 rounded-full px-2 py-1 text-xs font-bold text-ink-2 hover:text-ink"
                         >
                           Reset to auto

@@ -1,12 +1,12 @@
 "use server";
 
+import { getRequestContext } from "@/lib/supabase/request-context";
+
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import { IDEA_STATUSES, type IdeaStatus } from "@/constants/ideas";
 
 async function ownedIdea(id: string) {
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
+  const { supabase: sb, user } = await getRequestContext();
   if (!user) return null;
   const { data, error } = await sb.from("entries")
     .select("id, category:categories(name)")

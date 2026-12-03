@@ -1,9 +1,13 @@
+import { getVerifiedIdentity } from "@/lib/supabase/identity";
+import { hasRecentSetupCheck, rememberCompletedSetup } from "@/lib/supabase/setup-cache";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const APP_PATHS = ["/home", "/search", "/insights", "/categories", "/entities"];
+const APP_PATHS = ["/home", "/search", "/insights", "/categories", "/entities", "/ideas"];
 
 export async function proxy(request: NextRequest) {
+  // The callback must exchange its OAuth code before any session work.
+  if (request.nextUrl.pathname === "/auth/callback") return NextResponse.next({ request });
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -28,42 +32,50 @@ export async function proxy(request: NextRequest) {
   );
 
   const path = request.nextUrl.pathname;
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // OAuth callbacks must exchange their code before setup redirects run.
-  if (path === "/auth/callback") return response;
+  const user = await getVerifiedIdentity(supabase);
+  const redirect = (pathname: string) => {
+    const result = NextResponse.redirect(new URL(pathname, request.url));
+    // A refresh may have rotated the session before this redirect.
+    response.cookies.getAll().forEach((cookie) => result.cookies.set(cookie));
+    return result;
+  };
 
   // ---- Signed out ----
   if (!user) {
     if (APP_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return redirect("/login");
     }
     if (path === "/setup") {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return redirect("/login");
     }
     return response;
   }
 
   // ---- Signed in: check setup completion ----
   let setupComplete = true;
-  try {
-    const { data, error } = await supabase
-      .from("user_profiles")
-      .select("setup_complete")
-      .eq("id", user.id)
-      .single();
-    if (error) {
-      console.error("[proxy] user_profiles read failed:", error);
-    } else {
-      setupComplete = data?.setup_complete ?? false;
+  if (!hasRecentSetupCheck(user.id)) {
+    try {
+      const { data, error } = await supabase
+        .from("user_profiles")
+        .select("setup_complete")
+        .eq("id", user.id)
+        .single();
+      if (error) {
+        console.error("[proxy] user_profiles read failed:", error);
+      } else {
+        setupComplete = data?.setup_complete ?? false;
+        // Incomplete setup is never cached, so completion takes effect immediately.
+        if (setupComplete) rememberCompletedSetup(user.id);
+      }
+    } catch (err) {
+      console.error("[proxy] unexpected user_profiles error:", err);
     }
-  } catch (err) {
-    console.error("[proxy] unexpected user_profiles error:", err);
+
   }
 
   if (!setupComplete) {
     if (path !== "/setup") {
-      return NextResponse.redirect(new URL("/setup", request.url));
+      return redirect("/setup");
     }
     return response;
   }
@@ -74,7 +86,7 @@ export async function proxy(request: NextRequest) {
     path === "/login" ||
     path === "/setup"
   ) {
-    return NextResponse.redirect(new URL("/home", request.url));
+    return redirect("/home");
   }
 
   return response;
