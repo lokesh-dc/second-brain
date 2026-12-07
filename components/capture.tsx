@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, CalendarDays, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
@@ -21,6 +22,7 @@ import { getCategoryOptions } from "@/actions/categories";
 import { getCaptureEntities } from "@/actions/entities";
 import { guessCategories } from "@/lib/capture-categories";
 import { appDateKey } from "@/lib/dates";
+import { useModalViewport } from "@/hooks/use-modal-viewport";
 import { suggestEntities } from "@/lib/entity-matching";
 import type { Entity, Subcategory } from "@/types";
 
@@ -47,6 +49,8 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const [entities, setEntities] = useState<Pick<Entity, "id" | "name" | "type">[]>([]);
   const [dismissedEntities, setDismissedEntities] = useState<string[]>([]);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  useModalViewport(viewportRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -149,7 +153,8 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+          ref={viewportRef}
+          className="capture-viewport fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="New drop"
@@ -167,7 +172,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 48, scale: 0.98 }}
             transition={{ duration: 0.32, ease: [0.215, 0.61, 0.355, 1] }}
-            className="relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] bg-paper p-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] shadow-2xl sm:max-w-lg sm:rounded-[28px] sm:p-7 sm:pb-7"
+            className="capture-panel relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] bg-paper p-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] shadow-2xl sm:max-w-lg sm:rounded-[28px] sm:p-7 sm:pb-7"
           >
             {/* Mobile grab handle */}
             <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-line sm:hidden" />
@@ -190,7 +195,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 <option value="">No active trip</option>
                 {trips.filter((trip) => !trip.ended_at).map((trip) => <option key={trip.id} value={trip.id}>{trip.name}</option>)}
               </select>
-              <a href="/trips" className="text-brand underline">Manage</a>
+              <Link href="/trips" onClick={close} className="text-brand underline">Manage</Link>
             </label>
 
             {text.trim().length > 0 && (

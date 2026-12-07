@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   ChevronDown,
@@ -10,11 +9,10 @@ import {
   MoreVertical,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Drawer } from "vaul";
 import { Entry, EntryEditData, Subcategory } from "@/types";
 import { getCategoryConfig, formatCategoryName, ALL_CATEGORY_NAMES } from "@/constants/categories";
 import { formatEntityName } from "@/constants/entities";
-import { useIsDesktop } from "@/hooks/use-media-query";
+import FormModal from "@/components/form-modal";
 import { getCategoryOptions } from "@/actions/categories";
 import { formatAppDate } from "@/lib/dates";
 
@@ -458,122 +456,12 @@ function EntryContent({
   );
 }
 
-function DesktopModal({
-  entry,
-  startInEditMode,
-  open,
-  onClose,
-  onDelete,
-  onEdit,
-  categories,
-}: EntrySheetProps & { entry: Entry }) {
-  return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-            className="fixed inset-0 z-[70] bg-ink/30"
-          />
-          <motion.aside
-            role="dialog"
-            aria-modal="true"
-            initial={{ opacity: 0, y: 20, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.97 }}
-            transition={{ type: "spring", damping: 28, stiffness: 260 }}
-            aria-label="Entry details"
-            className="fixed inset-0 z-[80] m-auto h-fit max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[28px] bg-white p-6 shadow-2xl"
-          >
-            <EntryContent
-              startInEditMode={startInEditMode}
-              entry={entry}
-              onDelete={(id) =>
-                onDelete
-                  ? onDelete(id)
-                  : toast.error("Deleting isn't available here yet")
-              }
-              onEdit={
-                onEdit ??
-                (async () => {
-                  toast.error("Editing isn't available here yet");
-                })
-              }
-              categories={categories ?? []}
-            />
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
-  );
-}
-
-export default function EntrySheet({
-  entry,
-  startInEditMode,
-  open,
-  onClose,
-  onDelete,
-  onEdit,
-  categories,
-}: EntrySheetProps) {
-  const isDesktop = useIsDesktop();
-
+export default function EntrySheet({ entry, startInEditMode, open, onClose, onDelete, onEdit, categories }: EntrySheetProps) {
   if (!entry) return null;
-
-  if (isDesktop) {
-    return (
-      <DesktopModal
-        startInEditMode={startInEditMode}
-        key={entry.id}
-        entry={entry}
-        open={open}
-        onClose={onClose}
-        onDelete={onDelete}
-        onEdit={onEdit}
-        categories={categories}
-      />
-    );
-  }
-
-  return (
-    <Drawer.Root
-      key={entry.id}
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
-    >
-      <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-[70] bg-ink/30" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-[80] mx-auto max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white px-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-1 outline-none">
-          <Drawer.Title className="sr-only">Entry details</Drawer.Title>
-
-          {/* Handle bar */}
-          <div className="mx-auto mb-5 mt-3 h-1 w-10 rounded-full bg-line" />
-
-          <EntryContent
-              startInEditMode={startInEditMode}
-            entry={entry}
-            onDelete={(id) =>
-              onDelete
-                ? onDelete(id)
-                : toast.error("Deleting isn't available here yet")
-            }
-            onEdit={
-              onEdit ??
-              (async () => {
-                toast.error("Editing isn't available here yet");
-              })
-            }
-            categories={categories ?? []}
-          />
-        </Drawer.Content>
-      </Drawer.Portal>
-    </Drawer.Root>
-  );
+  return <FormModal open={open} title="Drop details" onClose={onClose}>
+    <EntryContent key={entry.id} entry={entry} startInEditMode={startInEditMode}
+      onDelete={(id) => onDelete ? onDelete(id) : toast.error("Deleting isn't available here yet")}
+      onEdit={onEdit ?? (async () => { toast.error("Editing isn't available here yet"); })}
+      categories={categories ?? []} />
+  </FormModal>;
 }

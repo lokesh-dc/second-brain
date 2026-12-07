@@ -92,3 +92,34 @@ select:not([multiple]):not([size]) {
 @media (prefers-reduced-motion: reduce) {
   .form-modal, .form-modal::backdrop { transition-duration: 0s; }
 }
+
+/* Keyboard-aware modal bounds use the visual viewport, not the layout height. */
+.form-modal {
+  bottom: var(--modal-viewport-bottom, 0px);
+  max-height: min(90dvh, calc(var(--modal-viewport-height, 100dvh) - 16px));
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 16px;
+  -webkit-overflow-scrolling: touch;
+}
+.form-modal .modal-frame {
+  max-height: min(90dvh, calc(var(--modal-viewport-height, 100dvh) - 16px));
+}
+.form-modal .overflow-y-auto { overscroll-behavior-y: contain; }
+.capture-viewport {
+  top: var(--modal-viewport-top, 0px);
+  bottom: auto;
+  height: var(--modal-viewport-height, 100dvh);
+}
+.capture-viewport .capture-panel {
+  max-height: min(88dvh, calc(var(--modal-viewport-height, 100dvh) - 16px));
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 16px;
+}
+@media (min-width: 640px) {
+  .form-modal { top: var(--modal-viewport-top, 0px); }
+}
+@media (max-width: 639px), (pointer: coarse) {
+  /* Prevent focus zoom, which otherwise changes the usable iOS viewport. */
+  .form-modal :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]),
+  .capture-viewport :is(input, select) { font-size: 16px; }
+}

@@ -3,6 +3,8 @@ import { getRequestContext } from "@/lib/supabase/request-context";
 import TripsScreen from "@/components/trips-screen";
 import type { Trip } from "@/types";
 
+export const maxDuration = 120;
+
 export default async function TripPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
