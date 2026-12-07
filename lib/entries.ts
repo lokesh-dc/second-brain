@@ -3,7 +3,7 @@ import { ENTRIES_PAGE_SIZE } from "@/constants/entries";
 import { Entry } from "@/types";
 import { getRequestContext } from "@/lib/supabase/request-context";
 
-export const ENTRY_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, occurred_at, tags, subcategory_id,
+export const ENTRY_SELECT = `id, user_id, raw_text, summary, amount, currency, timestamp, occurred_at, tags, subcategory_id, trip_id,
   subcategory:subcategories(id, user_id, category_id, name),
   category:categories(id, name, icon, is_default),
   entry_entities(entity:entities(id, name, type))`;

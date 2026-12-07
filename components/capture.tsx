@@ -9,27 +9,32 @@ import {
   useRef,
   useState,
 } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, CalendarDays, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { ALL_CATEGORY_NAMES, getCategoryConfig } from "@/constants/categories";
 import { logEntry } from "@/actions/entries";
+import { getTrips } from "@/actions/trips";
+import type { Trip } from "@/types";
 import { getCategoryOptions } from "@/actions/categories";
 import { getCaptureEntities } from "@/actions/entities";
 import { guessCategories } from "@/lib/capture-categories";
 import { appDateKey } from "@/lib/dates";
+import { useModalViewport } from "@/hooks/use-modal-viewport";
 import { suggestEntities } from "@/lib/entity-matching";
 import type { Entity, Subcategory } from "@/types";
 
-const CaptureContext = createContext<{ open: () => void }>({
-  open: () => {},
+const CaptureContext = createContext<{ open: () => void; trips: Trip[]; activeTrip: Trip | null; selectTrip: (trip: Trip | null) => void; refreshTrips: () => Promise<void> }>({
+  open: () => {}, trips: [], activeTrip: null, selectTrip: () => {}, refreshTrips: async () => {},
 });
 
 export const useCapture = () => useContext(CaptureContext);
 
 function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const { trips, activeTrip, selectTrip } = useCapture();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   // User-corrected categories (null = let the AI decide). Passed as a hint,
@@ -44,6 +49,8 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const [entities, setEntities] = useState<Pick<Entity, "id" | "name" | "type">[]>([]);
   const [dismissedEntities, setDismissedEntities] = useState<string[]>([]);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  useModalViewport(viewportRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -83,7 +90,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     if (!trimmed || saving) return;
     setSaving(true);
     try {
-      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined, suggestions.map((entity) => entity.id), selectedSubcategory || undefined);
+      const res = await logEntry(trimmed, override ?? undefined, occurredOn || undefined, suggestions.map((entity) => entity.id), selectedSubcategory || undefined, activeTrip?.id);
       if (!res.ok) {
         toast.error(res.error || "Couldn't log that. Try again.");
         return;
@@ -95,6 +102,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
       setDismissedEntities([]);
       setSelectedSubcategory("");
       onClose();
+      window.dispatchEvent(new Event("mindrop:drop-saved"));
       toast.success("Logged to your mind");
       router.refresh();
     } catch {
@@ -102,7 +110,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     } finally {
       setSaving(false);
     }
-  }, [text, saving, override, occurredOn, suggestions, selectedSubcategory, onClose, router]);
+  }, [text, saving, override, occurredOn, suggestions, selectedSubcategory, activeTrip, onClose, router]);
 
   // Esc to close, Cmd/Ctrl+Enter to save
   useEffect(() => {
@@ -145,7 +153,8 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+          ref={viewportRef}
+          className="capture-viewport fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="New drop"
@@ -163,7 +172,7 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 48, scale: 0.98 }}
             transition={{ duration: 0.32, ease: [0.215, 0.61, 0.355, 1] }}
-            className="relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] bg-paper p-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] shadow-2xl sm:max-w-lg sm:rounded-[28px] sm:p-7 sm:pb-7"
+            className="capture-panel relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] bg-paper p-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] shadow-2xl sm:max-w-lg sm:rounded-[28px] sm:p-7 sm:pb-7"
           >
             {/* Mobile grab handle */}
             <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-line sm:hidden" />
@@ -180,6 +189,14 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 <X size={18} />
               </button>
             </div>
+
+            <label className="mt-4 flex items-center gap-2 text-xs font-semibold text-ink-2">Trip
+              <select aria-label="Trip for this drop" value={activeTrip?.id ?? ""} onChange={(e) => selectTrip(trips.find((trip) => trip.id === e.target.value) ?? null)} className="min-w-0 rounded-full border border-line bg-white px-3 py-2 text-sm text-ink">
+                <option value="">No active trip</option>
+                {trips.filter((trip) => !trip.ended_at).map((trip) => <option key={trip.id} value={trip.id}>{trip.name}</option>)}
+              </select>
+              <Link href="/trips" onClick={close} className="text-brand underline">Manage</Link>
+            </label>
 
             {text.trim().length > 0 && (
               <div className="mt-3">
@@ -370,6 +387,24 @@ function CaptureDialog({ open, onClose }: { open: boolean; onClose: () => void }
 
 export function CaptureProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [activeTrip, setActiveTrip] = useState<Trip | null>(null);
+  const [userId, setUserId] = useState("");
+  const refreshTrips = useCallback(async () => {
+    const result = await getTrips();
+    if (result.error) return;
+    setTrips(result.trips); setUserId(result.userId);
+    const saved = localStorage.getItem(`mindrop-active-trip:${result.userId}`);
+    setActiveTrip(result.trips.find((trip) => trip.id === saved && !trip.ended_at) ?? null);
+  }, []);
+  useEffect(() => { void Promise.resolve().then(refreshTrips); }, [refreshTrips]);
+  const selectTrip = useCallback((trip: Trip | null) => {
+    setActiveTrip(trip);
+    if (userId) {
+      if (trip) localStorage.setItem(`mindrop-active-trip:${userId}`, trip.id);
+      else localStorage.removeItem(`mindrop-active-trip:${userId}`);
+    }
+  }, [userId]);
   const openDialog = useCallback(() => setOpen(true), []);
   const closeDialog = useCallback(() => setOpen(false), []);
 
@@ -395,7 +430,7 @@ export function CaptureProvider({ children }: { children: React.ReactNode }) {
   }, [open ]);
 
   return (
-    <CaptureContext.Provider value={{ open: openDialog }}>
+    <CaptureContext.Provider value={{ open: openDialog, trips, activeTrip, selectTrip, refreshTrips }}>
       {children}
       <CaptureDialog open={open} onClose={closeDialog} />
     </CaptureContext.Provider>
@@ -404,6 +439,8 @@ export function CaptureProvider({ children }: { children: React.ReactNode }) {
 
 export function CaptureFab() {
   const { open } = useCapture();
+  const pathname = usePathname();
+  if (pathname === "/search" || pathname.startsWith("/search/")) return null;
   return (
     <motion.button
       whileTap={{ scale: 0.9 }}

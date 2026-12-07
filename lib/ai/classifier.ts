@@ -256,6 +256,7 @@ async function saveSingleItem(
   item: ClassifierItem,
   rawText: string,
   userId: string,
+  tripId?: string,
 ) {
   const categoryId = await getCategoryId(sb, item.category, userId);
   let subcategoryId: string | null = null;
@@ -276,6 +277,7 @@ async function saveSingleItem(
     .from("entries")
     .insert({
       user_id: userId,
+      trip_id: tripId ?? null,
       raw_text: rawText,
       category_id: categoryId,
       subcategory_id: subcategoryId,
@@ -405,6 +407,7 @@ export async function classifyAndSave(
   occurredOn?: string,
   entityHints: EntityInput[] = [],
   selectedSubcategory?: { category: string; name: string },
+  tripId?: string,
 ): Promise<void> {
   const [{ data: categoryRows }, { data: subRows }] = await Promise.all([
     sb.from("categories").select("id,name").eq("user_id", userId),
@@ -422,7 +425,7 @@ export async function classifyAndSave(
     ...item,
     occurred_on: occurredOn,
     embedding_doc: `${item.embedding_doc}\nEvent date: ${occurredOn}`,
-  } : item, rawText, userId)));
+  } : item, rawText, userId, tripId)));
 }
 
 function buildEmbeddingDoc(data: EntryEditData): string {

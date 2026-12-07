@@ -17,7 +17,10 @@ export type Entity = {
   type: EntityType;
 };
 
+export type Trip = { itinerary?: import("@/lib/trip-planning").TripItinerary | null; planner_preferences?: import("@/lib/trip-planning").TripPreferences | null; id: string; user_id: string; name: string; start_date: string | null; end_date: string | null; budget: number | null; ended_at: string | null; created_at: string };
+
 export type Entry = {
+  trip_id?: string | null;
   id: string;
   user_id: string;
   raw_text: string;
@@ -217,4 +220,10 @@ export type Digest = {
   generated_at: string;
   narrative: string;
   raw_data: DigestRawData;
+};
+
+export type Contact = {
+  id: string; user_id: string; trip_id: string | null; name: string;
+  phone: string | null; instagram: string | null; notes: string;
+  created_at: string; updated_at: string;
 };

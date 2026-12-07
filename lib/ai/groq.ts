@@ -9,6 +9,8 @@ interface ChatOptions {
   temperature?: number;
   maxTokens?: number;
   jsonMode?: boolean;
+  timeoutMs?: number;
+  reasoningEffort?: "low" | "medium" | "high";
 }
 
 export function extractJSON(raw: string): string {
@@ -30,6 +32,7 @@ async function callGroq(
 
   const response = await fetch(GROQ_BASE_URL, {
     method: "POST",
+    ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
@@ -37,6 +40,7 @@ async function callGroq(
     body: JSON.stringify({
       model: GROQ_MODEL,
       messages,
+      ...(isReasoning && opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
       temperature: opts.temperature ?? (isReasoning ? 0.6 : 0),
       // GPT-OSS reasoning models reject `max_tokens`; they require
       // `max_completion_tokens` instead.

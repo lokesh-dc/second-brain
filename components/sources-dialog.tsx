@@ -49,7 +49,7 @@ export default function SourcesDialog({
         onClick={onClose}
         className="absolute inset-0 bg-ink/30"
       />
-      <div className="turn-enter absolute inset-x-0 bottom-0 mx-auto max-h-[75dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-paper px-5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pt-2 shadow-2xl">
+      <div className="turn-enter absolute inset-x-0 bottom-0 mx-auto max-h-[75dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl sm:inset-y-0 sm:my-auto sm:h-fit sm:rounded-3xl bg-paper px-5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pt-2 shadow-2xl">
         {/* Handle bar */}
         <div className="mx-auto mb-4 mt-2 h-1 w-10 rounded-full bg-line" />
         <div className="mb-3 flex items-center">
