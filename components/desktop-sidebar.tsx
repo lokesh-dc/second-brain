@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   House,
+  ContactRound,
+  Map,
   LayoutGrid,
   Lightbulb,
   Plus,
@@ -22,6 +24,8 @@ const tabs = [
   { href: "/ideas", icon: Lightbulb, label: "Ideas" },
   { href: "/categories", icon: LayoutGrid, label: "Categories" },
   { href: "/entities", icon: Tags, label: "Entities" },
+  { href: "/trips", icon: Map, label: "Trips" },
+  { href: "/contacts", icon: ContactRound, label: "Contacts" },
 ];
 
 export default function DesktopSidebar({ profile }: { profile: AccountProfile }) {

@@ -19,6 +19,7 @@ import { getCategoryOptions } from "@/actions/categories";
 import { formatAppDate } from "@/lib/dates";
 
 interface EntrySheetProps {
+  startInEditMode?: boolean;
   entry: Entry | null;
   open: boolean;
   onClose: () => void;
@@ -229,11 +230,13 @@ function CategoryDropdown({
 
 function EntryContent({
   entry,
+  startInEditMode = false,
   onDelete,
   onEdit,
   categories,
 }: {
   entry: Entry;
+  startInEditMode?: boolean;
   onDelete: (id: string) => void;
   onEdit: (id: string, data: EntryEditData) => void | Promise<void>;
   categories: { id: string; name: string }[];
@@ -243,7 +246,7 @@ function EntryContent({
   const Icon = config.icon;
   const router = useRouter();
 
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startInEditMode);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -455,8 +458,9 @@ function EntryContent({
   );
 }
 
-function DesktopSlideOver({
+function DesktopModal({
   entry,
+  startInEditMode,
   open,
   onClose,
   onDelete,
@@ -478,13 +482,15 @@ function DesktopSlideOver({
           <motion.aside
             role="dialog"
             aria-modal="true"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.97 }}
             transition={{ type: "spring", damping: 28, stiffness: 260 }}
-            className="fixed inset-y-0 right-0 z-[80] w-full max-w-[420px] overflow-y-auto bg-white p-6 shadow-2xl"
+            aria-label="Entry details"
+            className="fixed inset-0 z-[80] m-auto h-fit max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[28px] bg-white p-6 shadow-2xl"
           >
             <EntryContent
+              startInEditMode={startInEditMode}
               entry={entry}
               onDelete={(id) =>
                 onDelete
@@ -508,6 +514,7 @@ function DesktopSlideOver({
 
 export default function EntrySheet({
   entry,
+  startInEditMode,
   open,
   onClose,
   onDelete,
@@ -520,7 +527,8 @@ export default function EntrySheet({
 
   if (isDesktop) {
     return (
-      <DesktopSlideOver
+      <DesktopModal
+        startInEditMode={startInEditMode}
         key={entry.id}
         entry={entry}
         open={open}
@@ -542,13 +550,14 @@ export default function EntrySheet({
     >
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-[70] bg-ink/30" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-[80] mx-auto max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white px-6 pb-6 pt-1 outline-none">
+        <Drawer.Content className="fixed inset-x-0 bottom-0 z-[80] mx-auto max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white px-6 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-1 outline-none">
           <Drawer.Title className="sr-only">Entry details</Drawer.Title>
 
           {/* Handle bar */}
           <div className="mx-auto mb-5 mt-3 h-1 w-10 rounded-full bg-line" />
 
           <EntryContent
+              startInEditMode={startInEditMode}
             entry={entry}
             onDelete={(id) =>
               onDelete

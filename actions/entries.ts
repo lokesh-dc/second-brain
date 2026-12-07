@@ -36,6 +36,7 @@ export async function logEntry(
   occurredOn?: string,
   suggestedEntityIds?: string[],
   selectedSubcategoryId?: string,
+  tripId?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, error: "Empty input" };
@@ -72,12 +73,18 @@ export async function logEntry(
       if (error || !sub || !category) return { ok: false, error: "That subcategory is no longer available." };
       selectedSubcategory = { category: category.name, name: sub.name };
     }
-    await classifyAndSave(sb, trimmed, user.id, hint, occurredOn, entityHints, selectedSubcategory);
+    if (tripId) {
+      const { data: trip, error } = await sb.from("trips").select("id").eq("id", tripId).eq("user_id", user.id).maybeSingle();
+      if (error || !trip) return { ok: false, error: "That trip is no longer available." };
+    }
+    await classifyAndSave(sb, trimmed, user.id, hint, occurredOn, entityHints, selectedSubcategory, tripId);
+    revalidatePath("/trips");
     revalidatePath("/home");
     revalidatePath("/categories");
     revalidatePath("/entities");
     revalidatePath("/insights");
     revalidatePath("/ideas");
+    revalidatePath("/trips/[id]", "page");
     return { ok: true };
   } catch (err) {
     console.error("[logEntry] failed:", err);
@@ -107,6 +114,7 @@ export async function updateEntry(
     revalidatePath("/entities");
     revalidatePath("/insights");
     revalidatePath("/ideas");
+    revalidatePath("/trips/[id]", "page");
 
     // Background AI pass: fill in entities, tags, amount, embedding, etc.
     after(async () => {
@@ -118,6 +126,7 @@ export async function updateEntry(
         revalidatePath("/entities");
         revalidatePath("/insights");
         revalidatePath("/ideas");
+    revalidatePath("/trips/[id]", "page");
       } catch (err) {
         console.error("[updateEntry] background enrichment failed:", err);
       }
@@ -157,5 +166,6 @@ export async function deleteEntry(
   revalidatePath("/entities");
   revalidatePath("/insights");
   revalidatePath("/ideas");
+    revalidatePath("/trips/[id]", "page");
   return { ok: true };
 }
